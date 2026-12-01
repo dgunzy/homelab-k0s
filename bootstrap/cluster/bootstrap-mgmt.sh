@@ -27,10 +27,10 @@ BANLIEUE_SCRIPT_SHA256="b23a99686a35be5e31b9cc17df38d361445c90fe91b303cdfc9a3300
 FLUX_OPERATOR_INSTALL="https://github.com/controlplaneio-fluxcd/flux-operator/releases/latest/download/install.yaml"
 PROVIDER_NAME="k0s-gpu-01"
 # tools/invariants, from its signed release (.github/workflows/invariants-release.yaml).
-# Empty until the first invariants-v* tag is released: then pin the version
-# and the sha256 of invariants-linux-amd64 from its checksums.sha256.
-INVARIANTS_VERSION=""
-INVARIANTS_SHA256=""
+# The sha256 of invariants-linux-amd64 from the release's checksums.sha256,
+# whose signature was verified against that workflow's identity at that tag.
+INVARIANTS_VERSION="v0.1.1"
+INVARIANTS_SHA256="962ebd14b0c68427e175f113641ae33516ee8b815856f7be69e4cbbf29397471"
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ENV_FILE="$repo/bootstrap/cluster/mgmt.env"
