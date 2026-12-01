@@ -42,7 +42,8 @@ jobs:
         run: |
           cargo build --locked --release --target x86_64-unknown-linux-musl
           bin=target/x86_64-unknown-linux-musl/release/invariants
-          file "$bin" | grep -q 'statically linked'
+          # Rust's musl output is static-pie: `file` says "static-pie linked".
+          file "$bin" | grep -Eq 'statically linked|static-pie linked'
           "$bin" --version
           mkdir -p dist && cp "$bin" "dist/invariants-linux-amd64"
       - name: Install cosign
