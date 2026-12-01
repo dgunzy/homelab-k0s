@@ -8,6 +8,7 @@
 #   ./bootstrap/cluster/bootstrap-mgmt.sh all       # the three above, in order
 #   ./bootstrap/cluster/bootstrap-mgmt.sh resilience # recover on boot after any shutdown (node runs it too)
 #   ./bootstrap/cluster/bootstrap-mgmt.sh heal      # on boot: new provider credential if it expired
+#   ./bootstrap/cluster/bootstrap-mgmt.sh invariants # install the checker + its timer (docs: reference/invariants)
 #   ./bootstrap/cluster/bootstrap-mgmt.sh upgrade   # step a running cluster to K0S_VERSION, one minor at a time
 #   ./bootstrap/cluster/bootstrap-mgmt.sh status
 #   ./bootstrap/cluster/bootstrap-mgmt.sh destroy   # delete mgmt-01 and its disk (asks first)
@@ -25,6 +26,11 @@ BANLIEUE_SCRIPT_SHA256="b23a99686a35be5e31b9cc17df38d361445c90fe91b303cdfc9a3300
 # current afterwards from the signed distribution artifact).
 FLUX_OPERATOR_INSTALL="https://github.com/controlplaneio-fluxcd/flux-operator/releases/latest/download/install.yaml"
 PROVIDER_NAME="k0s-gpu-01"
+# tools/invariants, from its signed release (.github/workflows/invariants-release.yaml).
+# Empty until the first invariants-v* tag is released: then pin the version
+# and the sha256 of invariants-linux-amd64 from its checksums.sha256.
+INVARIANTS_VERSION=""
+INVARIANTS_SHA256=""
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ENV_FILE="$repo/bootstrap/cluster/mgmt.env"
@@ -153,6 +159,66 @@ EOF
   fi
 }
 
+# tools/invariants on a timer: every 30 min, check the management cluster,
+# every workload cluster and this host. Runs as root (it reads the provider's
+# token) with the operator's kubeconfig. Exit 1 means an invariant doesn't
+# hold: a finding for the journal, not a failed unit (SuccessExitStatus), so
+# the checker never reports itself.
+step_invariants() {
+  if [[ -z "$INVARIANTS_VERSION" ]]; then
+    log "INVARIANTS_VERSION isn't pinned yet: release tools/invariants first (invariants-v* tag)"
+    return
+  fi
+  local bin=/usr/local/bin/invariants
+  if ! "$bin" --version 2>/dev/null | grep -qx "invariants ${INVARIANTS_VERSION#v}"; then
+    local tmp; tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' RETURN
+    log "Installing invariants $INVARIANTS_VERSION"
+    curl -fsSL -o "$tmp/invariants" \
+      "https://github.com/dgunzy/homelab-k0s/releases/download/invariants-$INVARIANTS_VERSION/invariants-linux-amd64"
+    echo "$INVARIANTS_SHA256  $tmp/invariants" | sha256sum -c --quiet - \
+      || die "invariants checksum mismatch"
+    sudo install -m 0755 "$tmp/invariants" "$bin"
+  fi
+  local host_env; host_env="$repo/bootstrap/host/hosts/$(hostname -s).env"
+  local unit=/etc/systemd/system/invariants.service timer=/etc/systemd/system/invariants.timer
+  local want_unit want_timer
+  want_unit=$(cat <<EOF
+# Installed by bootstrap/cluster/bootstrap-mgmt.sh invariants (homelab-k0s).
+[Unit]
+Description=homelab: assert the platform's invariants (tools/invariants)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=$bin --host --host-config $host_env --kubeconfig $KUBECONFIG_PATH --mgmt-node $VM_PREFIX-01
+SuccessExitStatus=1
+TimeoutStartSec=5min
+EOF
+)
+  want_timer=$(cat <<'EOF'
+# Installed by bootstrap/cluster/bootstrap-mgmt.sh invariants (homelab-k0s).
+[Unit]
+Description=homelab: assert the platform's invariants every 30 minutes
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=30min
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target
+EOF
+)
+  if [[ "$(sudo cat "$unit" 2>/dev/null)" != "$want_unit" || "$(sudo cat "$timer" 2>/dev/null)" != "$want_timer" ]]; then
+    log "invariants.timer (every 30 min; journalctl -u invariants)"
+    printf '%s\n' "$want_unit" | sudo tee "$unit" >/dev/null
+    printf '%s\n' "$want_timer" | sudo tee "$timer" >/dev/null
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now invariants.timer
+  fi
+}
+
 # Seconds until the provider's token expires (negative once it has; 0 when
 # there is none). The token is a JWT: read `exp` from its payload.
 provider_token_ttl() {
@@ -275,7 +341,8 @@ case "${1:-}" in
   upgrade) step_upgrade ;;
   resilience) step_resilience ;;
   heal) step_heal ;;
+  invariants) step_invariants ;;
   status) step_status ;;
   destroy) step_destroy ;;
-  *) sed -n '2,16p' "$0"; exit 1 ;;
+  *) sed -n '2,17p' "$0"; exit 1 ;;
 esac

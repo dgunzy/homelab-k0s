@@ -34,10 +34,14 @@ spec:
           networkClass: default     # br-lab
           ipam: {}                  # DHCP
 ---
+# v2: break-glass SSH. A node whose konnectivity agent is down can't be
+# debugged through the API server (logs and exec use that tunnel), so the
+# default `ubuntu` user (sudo) accepts the operator's keys: the host's ops key
+# and github.com/dgunzy.keys, the same public keys the smoke VM takes.
 apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
 kind: K0sWorkerConfigTemplate
 metadata:
-  name: ai-01-cpu-v1
+  name: ai-01-cpu-v2
   namespace: banlieue-system
 spec:
   template:
@@ -45,6 +49,21 @@ spec:
       version: v1.37.2+k0s.1
       args:
         - --labels=homelab/pool=cpu
+      files:
+        - path: /etc/ssh/sshd_config.d/60-homelab-breakglass.conf
+          permissions: "0644"
+          content: |
+            AuthorizedKeysFile .ssh/authorized_keys /etc/ssh/authorized_keys.d/%u
+        - path: /etc/ssh/authorized_keys.d/ubuntu
+          permissions: "0644"
+          content: |
+            ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGxI+AhHSAQsuSDr7FVAkzyiaqUfKDcxN0d49fGQ9hZw
+            ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOpldD1pFLk9wK2tYy8iIihcuz7swFZH5CDdNlNj+Ndw
+            ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINGnN+9TMmWi5S1vEz+kXoVcWQe14AzgqrgqxKk1GtBh ops@k0s-gpu-01
+      # Ubuntu 24.04 socket-activates sshd, which reads its config when it
+      # starts; reload only if it's already running.
+      preK0sCommands:
+        - systemctl try-reload-or-restart ssh.service || true
 ---
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: MachineDeployment
@@ -54,6 +73,14 @@ metadata:
 spec:
   clusterName: ai-01
   replicas: 1
+  # Replace in place: delete, then create. The example host has one VM's worth
+  # of spare memory, and the old node holds nothing a gap would hurt.
+  rollout:
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
   selector:
     matchLabels:
       cluster.x-k8s.io/deployment-name: ai-01-cpu
@@ -69,7 +96,7 @@ spec:
         configRef:
           apiGroup: bootstrap.cluster.x-k8s.io
           kind: K0sWorkerConfigTemplate
-          name: ai-01-cpu-v1
+          name: ai-01-cpu-v2
       infrastructureRef:
         apiGroup: infrastructure.banlieue.io
         kind: CloudHypervisorMachineTemplate

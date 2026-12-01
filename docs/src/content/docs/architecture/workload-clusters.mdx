@@ -81,7 +81,7 @@ Each workload cluster is a directory under `workload-clusters/` and one Flux Kus
 | `cluster.yaml` | `Cluster`, `K0smotronControlPlane` (k0s 1.37, kine on SQLite, NodePort on the management node) |
 | `pool-cpu.yaml` | `CloudHypervisorMachineTemplate`, `K0sWorkerConfigTemplate`, `MachineDeployment` |
 | `health-cpu.yaml` | `MachineHealthCheck`: a node that stays `NotReady` (or never appears) is replaced |
-| `addons.yaml` | Flux `Kustomization`s that apply `cluster-addons/` *into* ai-01 (GPU Operator) |
+| `addons.yaml` | Flux `Kustomization`s that apply `cluster-addons/` *into* ai-01: the baseline (Pod Security, default-deny), the GPU Operator |
 
 How a node joins, end to end:
 
@@ -103,6 +103,10 @@ one Flux and one signed artifact drive every cluster, and an add-on's rollout to
 reviewed change to that cluster's `addons.yaml`. At a larger scale the alternative is Flux in
 each cluster (Flux Operator can install it there); the trade is fewer moving parts against
 not depending on the management cluster to keep reconciling.
+
+Workers accept the operator's SSH keys (break-glass, as the default `ubuntu` user): a node's
+logs and exec go through the API server's konnectivity tunnel, so when that tunnel is what's
+broken, SSH is the only way in.
 
 Templates are treated as immutable: a change is a new template (`-v2`) and the
 `MachineDeployment` rolls to it.

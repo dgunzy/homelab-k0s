@@ -54,3 +54,25 @@ spec:
               matchOIDCIdentity:
                 - issuer: ^https://token\.actions\.githubusercontent\.com$
                   subject: ^https://github\.com/dgunzy/homelab-k0s/\.github/workflows/publish\.yaml@refs/heads/main$
+      # Pod Security: the operator owns flux-system and sets warn=restricted;
+      # Flux's controllers meet it, so enforce it too (through the owner).
+      - target:
+          kind: Namespace
+          name: flux-system
+        patch: |
+          - op: add
+            path: /metadata/labels/pod-security.kubernetes.io~1enforce
+            value: restricted
+      # The distribution's reconciler binding names helm-controller too,
+      # whether or not it's installed. It isn't, so that subject is a dormant
+      # cluster-admin grant to whoever creates a ServiceAccount by that name.
+      - target:
+          kind: ClusterRoleBinding
+          name: cluster-reconciler-flux-system
+        patch: |
+          - op: replace
+            path: /subjects
+            value:
+              - kind: ServiceAccount
+                name: kustomize-controller
+                namespace: flux-system

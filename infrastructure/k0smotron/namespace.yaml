@@ -6,3 +6,4 @@ metadata:
   name: k0smotron
   labels:
     control-plane: controller-manager
+    pod-security.kubernetes.io/enforce: restricted

@@ -1,0 +1,33 @@
+# Only namespaces the API server created, which nothing else applies. One
+# object, one owner: flux-system is labelled through its owner (the
+# FluxInstance), and k0s-autopilot, which k0s's own applier owns, is left
+# unlabelled on purpose (tools/invariants/src/expected.rs says why).
+# kube-system: kube-proxy and kube-router use host namespaces and run
+# privileged; no lower level admits them.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-system
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: default
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-public
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kube-node-lease
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

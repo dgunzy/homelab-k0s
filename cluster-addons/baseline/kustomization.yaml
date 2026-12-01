@@ -1,0 +1,23 @@
+# The namespace baseline every cluster gets (the management cluster through
+# infrastructure/namespaces, workload clusters through their addons.yaml):
+# Pod Security for the namespaces the API server creates and nothing else
+# applies, and default-deny where nothing runs. Flux sets only the labels:
+# server-side apply merges them into the existing objects (ssa: Merge) and
+# never deletes the namespaces themselves (prune: disabled). Levels were
+# chosen with `kubectl label --dry-run=server`, which lists every running pod
+# a level would reject.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespaces.yaml
+  - default-deny.yaml
+patches:
+  # Namespaces only: the NetworkPolicies are ours alone and prune normally.
+  - target:
+      kind: Namespace
+    patch: |
+      - op: add
+        path: /metadata/annotations
+        value:
+          kustomize.toolkit.fluxcd.io/prune: disabled
+          kustomize.toolkit.fluxcd.io/ssa: Merge

@@ -27,7 +27,9 @@ infrastructure/             vendored release manifests, one directory per add-on
 apps/                       workloads (today: the smoke VM)
 workload-clusters/<name>/   a workload cluster as Cluster API objects: control plane, node pools,
                             health checks, and the add-ons applied into it (addons.yaml)
-cluster-addons/             vendored add-ons for workload clusters (GPU Operator)
+cluster-addons/             add-ons applied into clusters: baseline (namespace Pod Security,
+                            default-deny; mgmt too, via infrastructure/namespaces), GPU Operator
+tools/invariants/           Rust: asserts the platform works (verify) and its controls hold (posture)
 hack/vendor.sh              add-on version pins; re-vendors infrastructure/, cluster-addons/, schemas/
 hack/values/                values for the one chart-only add-on, rendered at vendor time
 schemas/                    JSON schemas for CRDs not in the flux-schema catalog

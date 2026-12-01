@@ -8,6 +8,29 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: ai-01-baseline
+  namespace: banlieue-system
+spec:
+  # Pod Security labels and default-deny for the cluster's own namespaces
+  # (the same baseline the management cluster gets).
+  interval: 1h
+  retryInterval: 2m
+  timeout: 5m
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
+  path: ./cluster-addons/baseline
+  prune: true
+  wait: true
+  kubeConfig:
+    secretRef:
+      name: ai-01-kubeconfig
+      key: value
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: ai-01-gpu-operator
   namespace: banlieue-system
 spec:

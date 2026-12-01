@@ -12,3 +12,6 @@ notes/
 docs/node_modules/
 docs/dist/
 docs/.astro/
+
+# Rust build output (tools/)
+target/

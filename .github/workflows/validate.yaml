@@ -36,6 +36,7 @@ jobs:
             helpers
             notes
             schemas
+            tools
 
   scripts:
     runs-on: ubuntu-latest
@@ -46,3 +47,21 @@ jobs:
         run: |
           shellcheck --version
           find bootstrap hack helpers -name '*.sh' -print0 | xargs -0 shellcheck -S warning
+
+  # tools/invariants: warnings are errors, formatting is not a review topic.
+  invariants:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/invariants
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --locked

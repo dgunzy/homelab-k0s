@@ -7,3 +7,14 @@ resources:
   - namespace.yaml
   - bootstrap-components.yaml
   - control-plane-components.yaml
+patches:
+  # The controllers meet Pod Security `restricted` except for an unset
+  # seccompProfile; set the runtime default so the namespace can enforce it.
+  - target:
+      kind: Deployment
+      namespace: k0smotron
+    patch: |
+      - op: add
+        path: /spec/template/spec/securityContext/seccompProfile
+        value:
+          type: RuntimeDefault

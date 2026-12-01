@@ -64,7 +64,11 @@ workload-clusters/<name>/  Cluster API definition of a workload cluster (Cluster
                   one MachineDeployment + templates per pool, MachineHealthChecks, and addons.yaml:
                   Flux Kustomizations that apply cluster-addons/ INTO it via its CAPI kubeconfig
                   Secret, hub and spoke); Flux: clusters/homelab/workload-clusters.yaml
-cluster-addons/   vendored add-ons for workload clusters (today: gpu-operator)
+cluster-addons/   add-ons applied into clusters: baseline (namespace PSA + default-deny; mgmt gets it via
+                  infrastructure/namespaces), gpu-operator
+tools/invariants/ Rust CLI: checks mgmt, every CAPI workload cluster and the host (docs: reference/invariants).
+                  Pure checks over kubectl JSON; expected.rs holds decided exceptions with reasons.
+                  Approach and parts of the code adapted from Invariant Platform (MIT), credited.
 hack/vendor.sh    pins + re-vendoring of infrastructure/, cluster-addons/ and schemas/;
                   hack/values/ holds chart values for chart-only projects
 schemas/          JSON schemas for CRDs missing from the flux-schema catalog (banlieue)
@@ -93,6 +97,15 @@ notes/            gitignored personal notes: upstream (banlieue) issue drafts, s
   too. Those pods need root, so `infrastructure/banlieue/kustomization.yaml` patches the namespace
   to Pod Security `enforce: privileged` (warn/audit stay `restricted`). Revert when banlieue allows
   External Providers in other namespaces (issue draft in notes/).
+- Pod Security: every namespace labelled; levels chosen with `kubectl label --dry-run=server`
+  (lists the pods a level would reject). One object, one owner: label a namespace only through
+  whatever already applies it (vendored kustomization patch, FluxInstance patch for flux-system);
+  k0s-autopilot (owned by k0s) stays unlabelled by decision. Exceptions live in
+  tools/invariants/src/expected.rs with reasons.
+- CAPI workers take the operator's SSH keys (break-glass, user `ubuntu`): when konnectivity is
+  down, logs/exec through the API server are too. ssh ubuntu@<node IP> from the host.
+- Don't compile on the hypervisor host: it starves the mgmt VM (controllers lose leader leases,
+  crashloop). It recovers once the load is gone; tools/invariants shows when.
 - A CAPI `Cluster` on CH hosts has no `infrastructureRef`, so k0smotron never fills
   `Cluster.spec.controlPlaneEndpoint`: declare it (mgmt-01:NodePort, matching the
   K0smotronControlPlane's `externalAddress`/`apiPort`) or workers never get join data.

@@ -1,0 +1,6 @@
+# The management cluster gets the same namespace baseline as every workload
+# cluster (Pod Security labels, default-deny where nothing runs).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../cluster-addons/baseline

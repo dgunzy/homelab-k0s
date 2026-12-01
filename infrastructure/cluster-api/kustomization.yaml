@@ -6,3 +6,13 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - core-components.yaml
+patches:
+  # Pod Security: the upstream pods already meet `restricted` (checked with a
+  # server-side dry-run of the label); enforce it.
+  - target:
+      kind: Namespace
+      name: capi-system
+    patch: |
+      - op: add
+        path: /metadata/labels/pod-security.kubernetes.io~1enforce
+        value: restricted

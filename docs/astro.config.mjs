@@ -52,6 +52,7 @@ export default defineConfig({
             { label: 'Roadmap and status', slug: 'reference/roadmap' },
             { label: 'Repository layout', slug: 'reference/repository-layout' },
             { label: 'Versions', slug: 'reference/versions' },
+            { label: 'Invariants', slug: 'reference/invariants' },
             { label: 'Lessons learned', slug: 'reference/lessons-learned' },
           ],
         },
