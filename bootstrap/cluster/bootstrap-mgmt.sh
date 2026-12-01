@@ -29,8 +29,8 @@ PROVIDER_NAME="k0s-gpu-01"
 # tools/invariants, from its signed release (.github/workflows/invariants-release.yaml).
 # The sha256 of invariants-linux-amd64 from the release's checksums.sha256,
 # whose signature was verified against that workflow's identity at that tag.
-INVARIANTS_VERSION="v0.1.1"
-INVARIANTS_SHA256="962ebd14b0c68427e175f113641ae33516ee8b815856f7be69e4cbbf29397471"
+INVARIANTS_VERSION="v0.1.2"
+INVARIANTS_SHA256="2e921132db56c1536ee681d5c23915b7a8246514b5d614939d501f07dd590608"
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ENV_FILE="$repo/bootstrap/cluster/mgmt.env"
