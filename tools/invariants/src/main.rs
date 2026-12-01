@@ -291,6 +291,27 @@ fn host_checks(args: &Args) -> Report {
 
     host::provider_token(provider_token_ttl(), &mut r);
 
+    // A little longer than the timer's 30 min, so consecutive runs overlap.
+    let window = "35min";
+    let kernel: Vec<String> = Command::new("journalctl")
+        .args([
+            "-k",
+            "--since",
+            &format!("-{window}"),
+            "--no-pager",
+            "-o",
+            "cat",
+        ])
+        .output()
+        .map(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
+    host::guest_oom_kills(&kernel, window, &mut r);
+
     let need_active: Vec<String> = expected::HOST_ACTIVE_UNITS
         .iter()
         .map(|u| u.replace("{node}", &args.mgmt_node))

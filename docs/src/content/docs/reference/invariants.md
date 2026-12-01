@@ -36,6 +36,7 @@ Exit status 0 means every asserted invariant holds.
 | every cluster | cluster-admin held only by decided subjects | |
 | host | the GPU's functions on `vfio-pci` | |
 | host | the provider's token has life left | the same 401 crashloop |
+| host | no VM OOM-killed inside banlieue's slices since the last run (kernel log) | a 3 GiB worker in a 2 GiB guest slice, killed every few minutes; all anything else saw was konnectivity never settling |
 | host | the management node VM and the provider running, the boot-time heal enabled, no failed units | the management VM that couldn't start after a power cut |
 
 Lines come in three kinds: `[PASS]` and `[FAIL]` are counted; `[ -- ]` is information that can't
