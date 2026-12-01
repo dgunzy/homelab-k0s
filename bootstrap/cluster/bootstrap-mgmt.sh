@@ -172,7 +172,7 @@ step_invariants() {
   local bin=/usr/local/bin/invariants
   if ! "$bin" --version 2>/dev/null | grep -qx "invariants ${INVARIANTS_VERSION#v}"; then
     local tmp; tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' RETURN
+    trap 'rm -rf "$tmp"; trap - RETURN' RETURN
     log "Installing invariants $INVARIANTS_VERSION"
     curl -fsSL -o "$tmp/invariants" \
       "https://github.com/dgunzy/homelab-k0s/releases/download/invariants-$INVARIANTS_VERSION/invariants-linux-amd64"
@@ -273,7 +273,9 @@ step_provider() {
   # half its lifetime. Re-run this step if the host was off (e.g. in Windows)
   # for longer than a lifetime. Same steps as banlieue's ch-host-provider-up.sh.
   local tmp; tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' RETURN
+  # A RETURN trap outlives its function and fires on the caller's return too,
+  # where $tmp no longer exists (set -u: exit 1). Clear it once it has run.
+  trap 'rm -rf "$tmp"; trap - RETURN' RETURN
   log "Issuing the host's credential"
   banlieue bootstrap cloud-hypervisor-host --provider "$PROVIDER_NAME" --output-dir "$tmp"
   sudo install -d -m 0700 -o banlieue -g banlieue /etc/banlieue/credentials
