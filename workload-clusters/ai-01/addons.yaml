@@ -53,3 +53,29 @@ spec:
     secretRef:
       name: ai-01-kubeconfig
       key: value
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: ai-01-gpu-check
+  namespace: banlieue-system
+spec:
+  # CUDA on the gpu pool, end to end (cluster-addons/gpu-check). A Job is
+  # immutable: force recreates it when its spec changes.
+  dependsOn:
+    - name: ai-01-gpu-operator
+  interval: 1h
+  retryInterval: 2m
+  timeout: 15m
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+    namespace: flux-system
+  path: ./cluster-addons/gpu-check
+  prune: true
+  wait: true
+  force: true
+  kubeConfig:
+    secretRef:
+      name: ai-01-kubeconfig
+      key: value

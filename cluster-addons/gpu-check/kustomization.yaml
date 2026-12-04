@@ -1,0 +1,8 @@
+# The GPU, end to end: CUDA's vectorAdd sample on the gpu pool, through the
+# device plugin (nvidia.com/gpu: 1) and the toolkit's runtime class. Applied
+# with wait: true, so the Flux Kustomization is Ready only once the Job has
+# succeeded: Flux becomes the check's verdict.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - gpu-check.yaml
