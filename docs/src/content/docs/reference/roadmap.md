@@ -9,8 +9,8 @@ Each phase ends with a check that proves it works. The next phase doesn't start 
 |---|---|---|---|
 | 1 | Hypervisor host and GPU passthrough | <span class="pill done">done</span> | The vendor tool runs in a VM on a passed-through GPU, and the GPU survives a guest power-off |
 | 2 | Management cluster, GitOps, VMs on demand | <span class="pill done">done</span> | A host `Provider` reports capacity, and a `VirtualMachine` boots and takes SSH |
-| 3 | Workload cluster: hosted control plane, `cpu` and `gpu` node pools | <span class="pill next">next</span> | A CUDA sample pod passes on a node Cluster API created; deleting its `Machine` brings back a working replacement |
-| 4 | Node image pipeline | <span class="pill planned">planned</span> | A signed GPU node image with an SBOM and a CVE gate, rolled through a node pool |
+| 3 | Workload cluster: hosted control plane, `cpu` and `gpu` node pools | <span class="pill done">done</span> | A CUDA sample pod passes on a node Cluster API created; deleting its `Machine` brings back a working replacement |
+| 4 | Node image pipeline | <span class="pill next">next</span> | A signed GPU node image with an SBOM and a CVE gate, rolled through a node pool |
 | 5 | GPU health and remediation | <span class="pill planned">planned</span> | An injected GPU fault ends with the node replaced and its workloads rescheduled |
 | 6 | GPU scheduling | <span class="pill planned">planned</span> | Time-slicing vs MPS vs DRA compared; queued batch work with Kueue / KAI Scheduler; Slurm on Kubernetes |
 | 7 | Workloads | <span class="pill planned">planned</span> | An agent in a gVisor sandbox calls the inference service through the egress gateway, with no credential inside the sandbox |
@@ -20,12 +20,13 @@ Each phase ends with a check that proves it works. The next phase doesn't start 
 
 - ~~Upgrade the management cluster to 1.37 (`bootstrap-mgmt.sh upgrade`), one minor at a time.~~
   Done: 1.35 → 1.36 → 1.37 in about 15 minutes, no workload changes.
-- Workload cluster `ai-01` (`workload-clusters/ai-01/`, written; its Flux Kustomization is suspended until it's switched on in git):
-  a hosted control plane (`K0smotronControlPlane`, k0s 1.37) and a `cpu` `MachineDeployment`
-  of one node, created through Cluster API with its join data delivered by banlieue.
-- Then the `gpu` pool: node VMs with the GPU passed through, the GPU Operator with the
-  driver preinstalled in the node, and the CUDA sample pod. GPU node VMs need a PCI device on
-  their machine spec, which is being added to banlieue upstream.
+- Workload cluster `ai-01`: a hosted control plane (`K0smotronControlPlane`, k0s 1.37) and a
+  `cpu` pool of one node, created through Cluster API with its join data delivered by banlieue.
+- Done 2026-12-04: the `gpu` pool. banlieue's VFIO passthrough (ADR-0136, run from its main
+  branch until released) gives the RTX 2070 to a Cluster API machine; the driver is built in the
+  node by DKMS before k0s joins; the GPU Operator runs the toolkit and device plugin; CUDA's
+  vectorAdd passes as a Flux-applied Job (`cluster-addons/gpu-check`). The node was replaced
+  twice that day by template changes, each replacement getting the GPU back and passing.
 - Agent Substrate's API feature gates go on the control plane when Substrate lands (phase 7).
 
 ## Phase 4–6 notes

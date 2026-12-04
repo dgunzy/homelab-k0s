@@ -73,6 +73,13 @@ schedule.
 
 ## Status
 
-Passthrough works end to end: a guest on the example host runs `nvidia-smi` on its passed-through
-card, and survives a full power-off with a clean reset. GPU node pools, the GPU Operator and the
-health loop are on the [roadmap](../../reference/roadmap/).
+A `gpu` node pool runs on the example host: Cluster API creates the node VM, banlieue gives it the
+RTX 2070 (the host assigns the device and grants the VMM its IOMMU group; deleting the machine
+returns it), the node builds the driver before joining, and the GPU Operator's device plugin
+offers `nvidia.com/gpu`. CUDA's vectorAdd sample passes on it as a Flux-applied Job.
+
+One finding worth knowing: NVIDIA's **open** kernel module ran `nvidia-smi` on this card in the VM
+but failed every CUDA context; the proprietary module of the same release works. `nvidia-smi` is
+not a GPU check; a CUDA program is.
+
+The health loop is on the [roadmap](../../reference/roadmap/).

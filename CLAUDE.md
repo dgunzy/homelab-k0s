@@ -189,11 +189,11 @@ notes/            gitignored personal notes: upstream (banlieue) issue drafts, s
 1. ~~Hypervisor host + GPU passthrough proven with the smoke VM~~ (done 2026-11-14)
 2. ~~Management cluster (one CH VM) + Flux via **Flux Operator**; banlieue, Cluster API,
    k0smotron as add-ons; a test VirtualMachine through banlieue~~ (done 2026-11-14)
-3. ~~Upgrade mgmt to Kubernetes 1.37, drop the MAP filter~~ (done 2026-11-15). Then
-   workload cluster `ai-01` (`workload-clusters/ai-01/`; enabled in git 2026-11-15): k0smotron-hosted control plane (k0s 1.37), node pools
+3. ~~Upgrade mgmt to Kubernetes 1.37, drop the MAP filter~~ (done 2026-11-15). ~~Then
+   workload cluster `ai-01` (`workload-clusters/ai-01/`; **done 2026-12-04**, CUDA passing): k0smotron-hosted control plane (k0s 1.37), node pools
    `cpu` and `gpu` (the 2070 via banlieue VFIO device class `gpu`; smoke VM retired 2026-12-04 for
    its memory), each with a MachineHealthCheck; GPU Operator applied into ai-01 (`addons.yaml`),
-   CUDA test pod passing. Substrate's feature gates go on the control plane in phase 7.
+   CUDA test pod passing~~. Substrate's feature gates go on the control plane in phase 7.
    One combined cluster on this host; the architecture supports many (e.g. inference split
    from agent clusters). mgmt stays tiny.
 4. Node image pipeline: driver baked in, signed, SBOM, CVE gate, rolling image upgrades
