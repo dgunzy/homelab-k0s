@@ -200,14 +200,23 @@ const PROGRESSING: &[&str] = &[
 
 /// Every Flux Kustomization is Ready or legitimately mid-reconcile. A missing
 /// Ready condition is not healthy: it's how one that never started looks fine.
-/// Suspended ones are info: suspension is a decision, recorded in git.
+/// Suspended ones are info when the suspension is in git, and a failure when
+/// it was done by hand: a `flux suspend` or `kubectl patch` left behind after
+/// an experiment stops everything below it from reaching the cluster, with
+/// every Kustomization still Ready (three Kustomizations stayed suspended for
+/// three days that way). Who set `spec.suspend` is in managedFields: Flux and
+/// the Flux Operator apply git with server-side Apply, a hand edit is an Update.
 /// One line whatever the state, so a rollout can't change the count.
 pub fn flux(kustomizations: &Value, r: &mut Report) {
-    let (mut active, mut bad, mut moving, mut suspended) = (0, vec![], vec![], vec![]);
+    let (mut active, mut bad, mut moving) = (0, vec![], vec![]);
+    let (mut suspended, mut by_hand) = (vec![], vec![]);
     for k in items(kustomizations) {
         let id = format!("{}/{}", namespace(k), name(k));
         if k.pointer("/spec/suspend").and_then(Value::as_bool) == Some(true) {
-            suspended.push(id);
+            match suspended_by_hand(k) {
+                Some(manager) => by_hand.push(format!("{id} (by {manager})")),
+                None => suspended.push(id),
+            }
             continue;
         }
         active += 1;
@@ -224,7 +233,12 @@ pub fn flux(kustomizations: &Value, r: &mut Report) {
             }
         }
     }
-    if !bad.is_empty() {
+    if !by_hand.is_empty() {
+        r.fail(format!(
+            "Flux Kustomizations suspended outside git: {}",
+            by_hand.join(", ")
+        ));
+    } else if !bad.is_empty() {
         r.fail(format!("Flux Kustomizations not Ready: {}", bad.join(", ")));
     } else if moving.is_empty() {
         r.hold(format!("flux: {active} kustomizations Ready"));
@@ -238,6 +252,23 @@ pub fn flux(kustomizations: &Value, r: &mut Report) {
     if !suspended.is_empty() {
         r.info(format!("flux: suspended in git: {}", suspended.join(", ")));
     }
+}
+
+/// The manager that set `spec.suspend` with an Update, unless an Apply (git)
+/// owns it too: the same value from both shares the field. Requires
+/// `--show-managed-fields`; without managedFields it can't tell, and says
+/// nothing.
+fn suspended_by_hand(k: &Value) -> Option<String> {
+    let owners: Vec<&Value> = k
+        .pointer("/metadata/managedFields")?
+        .as_array()?
+        .iter()
+        .filter(|m| m.pointer("/fieldsV1/f:spec/f:suspend").is_some())
+        .collect();
+    if owners.iter().any(|m| str_at(m, "/operation") == "Apply") {
+        return None;
+    }
+    owners.first().map(|m| str_at(m, "/manager").to_string())
 }
 
 /// The artifact Flux syncs is verified against a pinned signing identity, and
@@ -389,6 +420,30 @@ mod tests {
         assert_eq!(r.held.len(), 1);
         assert!(r.held[0].contains("1 mid-reconcile"));
         assert_eq!(r.info.len(), 1, "suspended is info, not counted");
+
+        // The same suspension, set by hand: a finding, naming who.
+        let mut hand = ks("c", true, None);
+        hand["metadata"]["managedFields"] = json!([
+            {"manager": "kustomize-controller", "operation": "Apply",
+             "fieldsV1": {"f:spec": {"f:path": {}}}},
+            {"manager": "kubectl-patch", "operation": "Update",
+             "fieldsV1": {"f:spec": {"f:suspend": {}}}}]);
+        let mut r = Report::default();
+        flux(&list(vec![hand]), &mut r);
+        assert_eq!(
+            r.failed,
+            vec!["Flux Kustomizations suspended outside git: flux-system/c (by kubectl-patch)"]
+        );
+
+        // Suspended by Flux applying git: still info.
+        let mut git = ks("c", true, None);
+        git["metadata"]["managedFields"] = json!([
+            {"manager": "kustomize-controller", "operation": "Apply",
+             "fieldsV1": {"f:spec": {"f:suspend": {}}}}]);
+        let mut r = Report::default();
+        flux(&list(vec![git]), &mut r);
+        assert!(r.failed.is_empty());
+        assert_eq!(r.info.len(), 1);
 
         let mut r = Report::default();
         flux(

@@ -25,7 +25,7 @@ Exit status 0 means every asserted invariant holds.
 |---|---|---|
 | every cluster | nodes Ready (zero nodes fails) | |
 | every cluster | every pod healthy **per container**; every DaemonSet fully ready | a Running pod with a crashlooping container; a half-rolled DaemonSet |
-| management | every Flux Kustomization Ready or mid-reconcile; suspended ones reported, not counted | |
+| management | every Flux Kustomization Ready or mid-reconcile; suspended in git reported, not counted; **suspended by hand fails** (who set `spec.suspend`, from managedFields) | three Kustomizations left suspended after an experiment: nothing from git reached the cluster for three days, every one still Ready |
 | management | every host's banlieue `Provider` Ready **and** its heartbeat alive | the 401 crashloop behind a `Ready` Provider |
 | management | the config artifact signature-verified against the pinned identity | |
 | workload | every Cluster API `Machine` became a Node within 30 min | the worker that never joined, for 23 h |

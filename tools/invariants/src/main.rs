@@ -210,7 +210,11 @@ fn cluster_checks(k: &Kube, role: Role, do_verify: bool, do_posture: bool, r: &m
             with(
                 r,
                 "Flux",
-                k.get(&["kustomizations.kustomize.toolkit.fluxcd.io", "-A"]),
+                k.get(&[
+                    "kustomizations.kustomize.toolkit.fluxcd.io",
+                    "-A",
+                    "--show-managed-fields",
+                ]),
                 posture::flux,
             );
         }
