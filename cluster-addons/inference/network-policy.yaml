@@ -1,0 +1,78 @@
+# Default-deny, then exactly what serving needs. Later, agents reach the model
+# through Agent Substrate's egress gateway, which gets its own ingress rule.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: inference
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# Everything in the namespace resolves names through the cluster DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dns
+  namespace: inference
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+---
+# Ollama: its API to clients in this namespace; out, only HTTPS to the
+# internet (registry.ollama.ai and its CDN, for model pulls), never into the
+# lab or cluster networks.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ollama
+  namespace: inference
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ollama
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              homelab/ollama-client: "true"
+      ports:
+        - {protocol: TCP, port: 11434}
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10]
+      ports:
+        - {protocol: TCP, port: 443}
+---
+# Clients (the model Job today) may call Ollama, and nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ollama-client
+  namespace: inference
+spec:
+  podSelector:
+    matchLabels:
+      homelab/ollama-client: "true"
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ollama
+      ports:
+        - {protocol: TCP, port: 11434}

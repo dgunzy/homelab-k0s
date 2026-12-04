@@ -1,0 +1,46 @@
+# Model weights on the gpu node's own disk, as a static local volume: no
+# provisioner (which would need a privileged component), so the namespace
+# stays restricted. The gpu pool's bootstrap creates /var/lib/ollama, owned by
+# uid 1000 (workload-clusters/ai-01/pool-gpu.yaml). The volume follows the
+# pool label, not a node name, so a replaced gpu node serves it again; its
+# disk is new, though, so the model is pulled again (about 6.5 GB over Wi-Fi).
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: local-gpu
+provisioner: kubernetes.io/no-provisioner
+volumeBindingMode: WaitForFirstConsumer
+reclaimPolicy: Retain
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: ollama-models
+spec:
+  capacity:
+    storage: 40Gi
+  accessModes: [ReadWriteOnce]
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: local-gpu
+  local:
+    path: /var/lib/ollama
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: homelab/pool
+              operator: In
+              values: [gpu]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ollama-models
+  namespace: inference
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-gpu
+  volumeName: ollama-models
+  resources:
+    requests:
+      storage: 40Gi

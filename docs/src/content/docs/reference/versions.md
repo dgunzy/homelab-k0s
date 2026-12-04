@@ -46,6 +46,8 @@ one that ships ADR-0136.
 |---|---|---|
 | k0s (hosted control plane and workers) | v1.37.2+k0s.1 | `workload-clusters/<name>/` |
 | NVIDIA GPU Operator (chart rendered to manifests; driver disabled) | v26.7.2 | `hack/vendor.sh`, values in `hack/values/gpu-operator.yaml` |
+| Ollama (model server, image by digest) | 0.40.20 | `cluster-addons/inference/ollama.yaml` |
+| Model | `qwen3.5:9b` (Q4_K_M, ID `56671c2ab938`) | `cluster-addons/inference-model/model.yaml` |
 
 ## Tooling
 

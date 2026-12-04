@@ -13,7 +13,7 @@ Each phase ends with a check that proves it works. The next phase doesn't start 
 | 4 | Node image pipeline | <span class="pill next">next</span> | A signed GPU node image with an SBOM and a CVE gate, rolled through a node pool |
 | 5 | GPU health and remediation | <span class="pill planned">planned</span> | An injected GPU fault ends with the node replaced and its workloads rescheduled |
 | 6 | GPU scheduling | <span class="pill planned">planned</span> | Time-slicing vs MPS vs DRA compared; queued batch work with Kueue / KAI Scheduler; Slurm on Kubernetes |
-| 7 | Workloads | <span class="pill planned">planned</span> | An agent in a gVisor sandbox calls the inference service through the egress gateway, with no credential inside the sandbox |
+| 7 | Workloads | <span class="pill next">started</span> | An agent in a gVisor sandbox calls the inference service through the egress gateway, with no credential inside the sandbox |
 | — | More clusters, more hosts | <span class="pill planned">planned</span> | Inference split into its own cluster; a second host as another failure domain |
 
 ## Phase 3 in more detail
@@ -28,6 +28,16 @@ Each phase ends with a check that proves it works. The next phase doesn't start 
   vectorAdd passes as a Flux-applied Job (`cluster-addons/gpu-check`). The node was replaced
   twice that day by template changes, each replacement getting the GPU back and passing.
 - Agent Substrate's API feature gates go on the control plane when Substrate lands (phase 7).
+
+## Phase 7 so far
+
+- **Inference first** (started 2026-12-04): Ollama on the `gpu` pool holds the whole RTX 2070 and
+  serves `qwen3.5:9b` (Qwen3.5 9B, Q4_K_M, about 6.5 GB: the largest current model that fits
+  8 GiB of VRAM with an 8K context) through an OpenAI-compatible API inside ai-01. The model is
+  pinned by its manifest digest and checked by a Flux-applied Job: pulled, a completion, and
+  loaded 100% on the GPU (Ollama otherwise falls back to the CPU silently).
+- **Sandboxed agents wait for RAM:** Agent Substrate (controllers, gVisor workers, PostgreSQL,
+  object storage) doesn't fit next to the GPU worker in the example host's 16 GB.
 
 ## Phase 4–6 notes
 

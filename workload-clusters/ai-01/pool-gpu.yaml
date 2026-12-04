@@ -36,6 +36,9 @@ spec:
         - name: gpu0
           deviceClass: gpu
 ---
+# v4: /var/lib/ollama, owned by uid 1000, for the model volume
+# (cluster-addons/inference/storage.yaml: a static local volume, no provisioner).
+#
 # v3: NVIDIA's proprietary kernel module, not the open one. With the open
 # module, nvidia-smi worked but every CUDA context failed ("initialization
 # error"), on the node and in containers alike; the proprietary module of the
@@ -51,7 +54,7 @@ spec:
 apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
 kind: K0sWorkerConfigTemplate
 metadata:
-  name: ai-01-gpu-v3
+  name: ai-01-gpu-v4
   namespace: banlieue-system
 spec:
   template:
@@ -96,6 +99,7 @@ spec:
         # The first call can race the device nodes appearing after modprobe.
         - for i in 1 2 3 4 5; do nvidia-smi -L | grep -q '^GPU 0' && break; sleep 3; done
         - nvidia-smi -L | grep -q '^GPU 0' || exit 1
+        - install -d -o 1000 -g 1000 -m 0750 /var/lib/ollama
 ---
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: MachineDeployment
@@ -128,7 +132,7 @@ spec:
         configRef:
           apiGroup: bootstrap.cluster.x-k8s.io
           kind: K0sWorkerConfigTemplate
-          name: ai-01-gpu-v3
+          name: ai-01-gpu-v4
       infrastructureRef:
         apiGroup: infrastructure.banlieue.io
         kind: CloudHypervisorMachineTemplate

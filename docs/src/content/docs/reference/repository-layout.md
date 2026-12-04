@@ -26,7 +26,8 @@ infrastructure/             vendored release manifests, one directory per add-on
 workload-clusters/<name>/   a workload cluster as Cluster API objects: control plane, node pools,
                             health checks, and the add-ons applied into it (addons.yaml)
 cluster-addons/             add-ons applied into clusters: baseline (namespace Pod Security,
-                            default-deny; mgmt too, via infrastructure/namespaces), GPU Operator
+                            default-deny; mgmt too, via infrastructure/namespaces), GPU Operator,
+                            gpu-check (CUDA), inference (Ollama) and inference-model (the pinned model)
 tools/invariants/           Rust: asserts the platform works (verify) and its controls hold (posture)
 hack/vendor.sh              add-on version pins; re-vendors infrastructure/, cluster-addons/, schemas/
 hack/banlieue-host-binary.sh  a banlieue main build's host binary, verified, to a host

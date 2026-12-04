@@ -1,0 +1,11 @@
+# Model serving on the gpu pool: Ollama (llama.cpp underneath), with an
+# OpenAI-compatible API at http://ollama.inference:11434/v1 inside the
+# cluster. Plain manifests: Ollama ships no install manifest, and no Helm.
+# The model itself is pulled and checked by cluster-addons/inference-model.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - network-policy.yaml
+  - storage.yaml
+  - ollama.yaml

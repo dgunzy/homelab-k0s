@@ -1,0 +1,62 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: model-qwen3.5-9b
+  namespace: inference
+spec:
+  backoffLimit: 2
+  template:
+    metadata:
+      labels:
+        homelab/ollama-client: "true"
+    spec:
+      restartPolicy: Never
+      # On the gpu node, where the Ollama image already is (3.5 GB); it
+      # needs only the CLI, not the GPU.
+      nodeSelector:
+        homelab/pool: gpu
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: model
+          image: ollama/ollama:0.40.20@sha256:41533952898761147bfd18506b99c9a0481121ac9a2d9c006c9c53a8e9153535
+          env:
+            - {name: OLLAMA_HOST, value: "http://ollama.inference:11434"}
+            - {name: HOME, value: /tmp}
+            # Qwen3.5 9B, Q4_K_M with its vision projector: about 6.5 GB.
+            - {name: MODEL, value: "qwen3.5:9b"}
+            - {name: MODEL_ID, value: "56671c2ab938"}
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              ollama pull "$MODEL"
+              id=$(ollama list | awk -v m="$MODEL" '$1 == m {print $2}')
+              [ "$id" = "$MODEL_ID" ] || { echo "$MODEL is $id, pinned $MODEL_ID"; exit 1; }
+              out=$(ollama run --think=false "$MODEL" "Reply with the single word: pong")
+              echo "completion: $out"
+              [ -n "$out" ] || { echo "empty completion"; exit 1; }
+              ollama ps
+              ollama ps | awk -v m="$MODEL" '$1 == m' | grep -q '100% GPU' \
+                || { echo "$MODEL is not entirely on the GPU"; exit 1; }
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}

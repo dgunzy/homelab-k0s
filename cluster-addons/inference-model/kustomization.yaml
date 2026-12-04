@@ -1,0 +1,13 @@
+# The model Ollama serves, pinned and checked: a Job pulls it through the
+# server, compares it with the manifest digest recorded here, asks it for a
+# completion, and requires it to be loaded entirely in VRAM (Ollama falls back
+# to the CPU, silently and slowly, when a model doesn't fit). Applied with
+# wait: true, so the Flux Kustomization is Ready only once all of that held.
+#
+# To change models: a new MODEL and MODEL_ID (the first 12 hex digits of the
+# sha256 of registry.ollama.ai/v2/library/<name>/manifests/<tag>, which is
+# what `ollama list` prints as ID). Tags on the registry move; the ID doesn't.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - model.yaml
