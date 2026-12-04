@@ -1,9 +1,11 @@
-# Workload cluster ai-01. Pools: cpu today; gpu once VFIO passthrough lands in
-# banlieue's CloudHypervisorMachine.
+# Workload cluster ai-01: a cpu pool and a gpu pool (the RTX 2070 through
+# VFIO), each with a MachineHealthCheck, and the add-ons applied into it.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - cluster.yaml
   - pool-cpu.yaml
   - health-cpu.yaml
+  - pool-gpu.yaml
+  - health-gpu.yaml
   - addons.yaml

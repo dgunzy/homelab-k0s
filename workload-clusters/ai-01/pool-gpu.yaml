@@ -1,0 +1,123 @@
+# Node pool "gpu": one VM per GPU, the GPU passed through whole with VFIO
+# (banlieue ADR-0136). The template names the host's device class `gpu`
+# (`install --device-class gpu=0000:01:00.0`); no scheduler runs for a Cluster
+# API machine, so the host provider assigns the device, records it in the
+# machine's status.devices, grants the VMM its IOMMU group, and never gives
+# one GPU to two machines. `spec.devices` is immutable: a new template rolls.
+#
+# All of the VM's memory is pinned while it holds the GPU (DMA can target any
+# page), and counted against the host's guests slice: 4.5 GiB here plus the
+# cpu worker's 3 GiB and both VMMs' overhead is 8.5 of k0s-gpu-01's 9 GiB.
+apiVersion: infrastructure.banlieue.io/v1alpha1
+kind: CloudHypervisorMachineTemplate
+metadata:
+  name: ai-01-gpu-v1
+  namespace: banlieue-system
+spec:
+  template:
+    spec:
+      providerRef:
+        name: k0s-gpu-01
+      cpus:
+        boot: 2
+      memory:
+        sizeMiB: 4608
+      storageClass: default
+      bootSource:
+        kind: image
+        image: ubuntu-24.04-server-cloudimg-amd64-20261017.raw   # seed-vm-images.sh
+      # The driver, CUDA images and model weights, pulled over Wi-Fi once.
+      osDiskSizeGiB: 60
+      nics:
+        - name: eth0
+          networkClass: default     # br-lab
+          ipam: {}                  # DHCP
+      devices:
+        - name: gpu0
+          deviceClass: gpu
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: K0sWorkerConfigTemplate
+metadata:
+  name: ai-01-gpu-v1
+  namespace: banlieue-system
+spec:
+  template:
+    spec:
+      version: v1.37.2+k0s.1
+      args:
+        - --labels=homelab/pool=gpu
+        # Only work that tolerates it lands here; the GPU Operator's
+        # DaemonSets tolerate nvidia.com/gpu by default.
+        - --taints=nvidia.com/gpu=present:NoSchedule
+      # Break-glass SSH, as on the cpu pool (pool-cpu.yaml).
+      files:
+        - path: /etc/ssh/sshd_config.d/60-homelab-breakglass.conf
+          permissions: "0644"
+          content: |
+            AuthorizedKeysFile .ssh/authorized_keys /etc/ssh/authorized_keys.d/%u
+        - path: /etc/ssh/authorized_keys.d/ubuntu
+          permissions: "0644"
+          content: |
+            ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGxI+AhHSAQsuSDr7FVAkzyiaqUfKDcxN0d49fGQ9hZw
+            ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOpldD1pFLk9wK2tYy8iIihcuz7swFZH5CDdNlNj+Ndw
+            ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINGnN+9TMmWi5S1vEz+kXoVcWQe14AzgqrgqxKk1GtBh ops@k0s-gpu-01
+        - path: /etc/modprobe.d/blacklist-nouveau.conf
+          permissions: "0644"
+          content: |
+            blacklist nouveau
+            options nouveau modeset=0
+      # Interim until the node image pipeline (roadmap phase 4) bakes the
+      # driver in: the same pins as bootstrap/node/prepare-gpu-node.sh (R580,
+      # server-open, held). No reboot: nouveau may bind the GPU on first boot,
+      # before the blacklist above exists; nothing uses it on a headless VM,
+      # so it is unloaded, and the NVIDIA modules are loaded before k0s
+      # starts. nvidia-smi failing fails the bootstrap, so a node without a
+      # working GPU never joins.
+      preK0sCommands:
+        - systemctl try-reload-or-restart ssh.service || true
+        - modprobe -r nouveau || true
+        - DEBIAN_FRONTEND=noninteractive apt-get update
+        - DEBIAN_FRONTEND=noninteractive apt-get install -y ubuntu-drivers-common
+        - ubuntu-drivers install --gpgpu nvidia:580-server-open
+        - DEBIAN_FRONTEND=noninteractive apt-get install -y nvidia-utils-580-server
+        - apt-mark hold nvidia-headless-580-server-open
+        - modprobe nvidia
+        - nvidia-smi
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDeployment
+metadata:
+  name: ai-01-gpu
+  namespace: banlieue-system
+spec:
+  clusterName: ai-01
+  replicas: 1
+  # One GPU on the host: a surge machine would wait forever for the device
+  # the old one holds (DevicesAssigned=False, NoFreeDevice). Delete, then create.
+  rollout:
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 0
+        maxUnavailable: 1
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/deployment-name: ai-01-gpu
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/deployment-name: ai-01-gpu
+        homelab/pool: gpu
+    spec:
+      clusterName: ai-01
+      version: v1.37.2
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: K0sWorkerConfigTemplate
+          name: ai-01-gpu-v1
+      infrastructureRef:
+        apiGroup: infrastructure.banlieue.io
+        kind: CloudHypervisorMachineTemplate
+        name: ai-01-gpu-v1

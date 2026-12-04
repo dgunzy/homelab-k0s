@@ -59,7 +59,6 @@ bootstrap/        everything before Flux
 clusters/homelab/ Flux entry point: FluxInstance, flux-operator self-update, add-on Kustomizations
 infrastructure/   vendored add-on manifests, one dir each: cert-manager, cluster-api, k0smotron,
                   banlieue, hosts (banlieue Providers); later gpu-operator, monitoring, kueue
-apps/             workloads (today: the smoke VM)
 workload-clusters/<name>/  Cluster API definition of a workload cluster (Cluster, K0smotronControlPlane,
                   one MachineDeployment + templates per pool, MachineHealthChecks, and addons.yaml:
                   Flux Kustomizations that apply cluster-addons/ INTO it via its CAPI kubeconfig
@@ -111,14 +110,19 @@ notes/            gitignored personal notes: upstream (banlieue) issue drafts, s
   K0smotronControlPlane's `externalAddress`/`apiPort`) or workers never get join data.
 - CAPI machines (`CloudHypervisorMachineTemplate`) name the host's own class names
   (`storageClass: default`, `networkClass: default`), not the Provider's abstract
-  `standard`/`lab` that VMClasses use. banlieue (v0.5.8+, ADR-0129) copies each Machine's
+  `standard`/`lab` that VMClasses use. banlieue (ADR-0129) copies each Machine's
   bootstrap Secret into the machine's userData; the template carries none.
 
 ## Virtualization (banlieue + Cloud Hypervisor)
 
-- banlieue v0.5.8 is installed on the host by `prepare-host.sh` (`banlieue host cloud-hypervisor
-  install`): Cloud Hypervisor VMM + CLOUDHV.fd firmware under `/opt/banlieue`, guest template
-  units, and the host provider (disabled until it gets a cluster credential).
+- banlieue runs a **build of its main branch** (commit 28d4bdf, VFIO passthrough ADR-0136) until a
+  release has it: in-cluster from the CI run's manifests + `sha-<commit>` image by digest
+  (`hack/vendor.sh`), on the host from the run's cosign-verified binary, which only a
+  workstation with GitHub auth can fetch (`hack/banlieue-host-binary.sh`, then
+  `BANLIEUE_TARBALL=... prepare-host.sh`). Back to releases when one ships ADR-0136.
+- `prepare-host.sh` runs `banlieue host cloud-hypervisor install`: Cloud Hypervisor VMM (v55) +
+  CLOUDHV.fd firmware under `/opt/banlieue`, guest template units, the GPU as host device class
+  `gpu`, and the host provider (disabled until it gets a cluster credential).
 - The **management cluster's node** is not a banlieue object: it's built by banlieue's
   `scripts/bootstrap-k0s-cluster.sh` as plain systemd units (ADR-0099), because banlieue needs
   the cluster to exist first. Use `CH_TPM=false` (vTPM fix not released upstream).
@@ -133,8 +137,7 @@ notes/            gitignored personal notes: upstream (banlieue) issue drafts, s
 
 - `br-lab` (systemd-networkd, files in `/etc/systemd/network/`): host `10.42.0.1/24`, DHCP
   `.100–.199`, NAT out of `wlo1`, DNS from the host's resolved on `10.42.0.1`.
-- k0s nodes get fixed MACs and static addresses below `.100`. The smoke VM is `10.42.0.10`.
-- The host is a Tailscale subnet router for `10.42.0.0/24` (the router can't hold static routes),
+- k0s nodes get fixed MACs and static addresses below `.100`. - The host is a Tailscale subnet router for `10.42.0.0/24` (the router can't hold static routes),
   with `--accept-dns=false`: MagicDNS as the host's DNS made resolution flaky for host and VMs.
 - The management node `mgmt-01` is `10.42.0.11` (static DHCP lease by MAC, set by bootstrap-mgmt.sh).
 - A Wi-Fi interface can't be bridged; don't try to put VMs on the home LAN.
@@ -186,9 +189,9 @@ notes/            gitignored personal notes: upstream (banlieue) issue drafts, s
    k0smotron as add-ons; a test VirtualMachine through banlieue~~ (done 2026-11-14)
 3. ~~Upgrade mgmt to Kubernetes 1.37, drop the MAP filter~~ (done 2026-11-15). Then
    workload cluster `ai-01` (`workload-clusters/ai-01/`; enabled in git 2026-11-15): k0smotron-hosted control plane (k0s 1.37), node pools
-   `cpu` (written, with a MachineHealthCheck) and `gpu` (needs banlieue GPU passthrough, #190;
-   draft in notes/ai-01-pool-gpu.draft.yaml); GPU Operator (vendored, its delivery into ai-01
-   in `addons.yaml` is `suspend: true` until the gpu pool exists), CUDA test pod passing. Substrate's feature gates go on the control plane in phase 7.
+   `cpu` and `gpu` (the 2070 via banlieue VFIO device class `gpu`; smoke VM retired 2026-12-04 for
+   its memory), each with a MachineHealthCheck; GPU Operator applied into ai-01 (`addons.yaml`),
+   CUDA test pod passing. Substrate's feature gates go on the control plane in phase 7.
    One combined cluster on this host; the architecture supports many (e.g. inference split
    from agent clusters). mgmt stays tiny.
 4. Node image pipeline: driver baked in, signed, SBOM, CVE gate, rolling image upgrades

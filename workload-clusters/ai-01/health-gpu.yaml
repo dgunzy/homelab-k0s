@@ -1,0 +1,27 @@
+# Replace a gpu node whose Node stays NotReady (or never shows up), as for the
+# cpu pool (health-cpu.yaml). Deleting the machine returns the GPU to the host
+# before the replacement can take it (maxSurge 0 in pool-gpu.yaml). Ready
+# alone for now; GPU health conditions (DCGM, XID errors) come in phase 5.
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineHealthCheck
+metadata:
+  name: ai-01-gpu
+  namespace: banlieue-system
+spec:
+  clusterName: ai-01
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/deployment-name: ai-01-gpu
+  checks:
+    # First boot installs the NVIDIA driver, then k0s and images, over Wi-Fi.
+    nodeStartupTimeoutSeconds: 2700
+    unhealthyNodeConditions:
+      - type: Ready
+        status: Unknown
+        timeoutSeconds: 300
+      - type: Ready
+        status: "False"
+        timeoutSeconds: 300
+  remediation:
+    triggerIf:
+      unhealthyLessThanOrEqualTo: 1

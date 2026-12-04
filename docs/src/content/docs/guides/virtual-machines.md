@@ -60,7 +60,7 @@ kubectl -n banlieue-system get vm smoke-01 -o wide
 ```
 
 `READY True` with an address from the host bridge's DHCP pool, then `ssh ubuntu@<address>`.
-The phase 2 smoke VM in `apps/smoke-vm/` is exactly this.
+The phase 2 smoke VM was exactly this; it was retired to give its memory to the GPU node.
 
 :::caution[VMs live next to their Provider]
 banlieue schedules a VM only onto Providers in the VM's own namespace, and host providers live

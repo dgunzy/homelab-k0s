@@ -34,9 +34,11 @@ metadata:
   name: ai-01-gpu-operator
   namespace: banlieue-system
 spec:
-  # Switched on together with the gpu pool, once banlieue can pass a GPU
-  # through to a CloudHypervisorMachine (notes: banlieue#190).
-  suspend: true
+  # Driver on the node (pool-gpu.yaml), toolkit and device plugin from here.
+  # Its node DaemonSets schedule only onto nodes NFD labels as having an
+  # NVIDIA PCI device, so until the gpu pool joins they have nothing to run.
+  dependsOn:
+    - name: ai-01-baseline
   interval: 1h
   retryInterval: 2m
   timeout: 10m

@@ -36,7 +36,8 @@ Hypervisor hosts (Cloud Hypervisor, VFIO GPUs, one subnet each) ──▶ Worklo
 bootstrap/          host prep, GPU smoke test, management cluster bootstrap (run once, idempotent)
 clusters/homelab/   what Flux syncs: FluxInstance and the add-on Kustomizations
 infrastructure/     vendored release manifests (cert-manager, Cluster API, k0smotron, banlieue), hosts, VM catalog
-apps/               workloads
+workload-clusters/ Cluster API workload clusters (ai-01: cpu and gpu pools) and their add-ons
+cluster-addons/    add-ons applied into clusters (baseline, GPU Operator)
 hack/vendor.sh      add-on version pins
 docs/               the docs site (Astro Starlight, Bun)
 helpers/            optional: unattended OS install USB and dual-boot helpers for the example host

@@ -5,7 +5,7 @@
 #
 # Classes map abstract names (what VMClasses ask for) to what the host
 # declared at install time (`banlieue host cloud-hypervisor install
-# --storage-class default=... --network-class default=br-lab`).
+# --storage-class default=... --network-class default=br-lab --device-class gpu=...`).
 apiVersion: banlieue.io/v1alpha1
 kind: Provider
 metadata:
@@ -28,3 +28,14 @@ spec:
       - name: lab
         target:
           hostClass: default        # br-lab, 10.42.0.0/24, NAT out of Wi-Fi
+    # The RTX 2070, whole, through VFIO (banlieue ADR-0136): the host declares
+    # it (`install --device-class gpu=0000:01:00.0`, prepare-host.sh), checks
+    # it every pass, and gives it to one machine at a time. No
+    # namespaceSelector: only this Provider's namespace may use it, which is
+    # where the Cluster API machines are.
+    deviceClasses:
+      - name: gpu
+        target:
+          hostClass: gpu
+    # Published in status only while the device class passes the host's checks.
+    features: [gpuPassthrough]
