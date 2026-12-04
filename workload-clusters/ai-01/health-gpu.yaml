@@ -13,7 +13,7 @@ spec:
     matchLabels:
       cluster.x-k8s.io/deployment-name: ai-01-gpu
   checks:
-    # First boot installs the NVIDIA driver, then k0s and images, over Wi-Fi.
+    # First boot installs the NVIDIA driver, then k0s and images.
     nodeStartupTimeoutSeconds: 2700
     unhealthyNodeConditions:
       - type: Ready

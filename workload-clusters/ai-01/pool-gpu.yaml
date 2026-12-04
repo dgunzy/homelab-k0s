@@ -26,7 +26,7 @@ spec:
       bootSource:
         kind: image
         image: ubuntu-24.04-server-cloudimg-amd64-20261017.raw   # seed-vm-images.sh
-      # The driver, CUDA images and model weights, pulled over Wi-Fi once.
+      # The driver, CUDA images and model weights, pulled once.
       osDiskSizeGiB: 60
       nics:
         - name: eth0

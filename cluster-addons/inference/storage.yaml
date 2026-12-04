@@ -3,7 +3,7 @@
 # stays restricted. The gpu pool's bootstrap creates /var/lib/ollama, owned by
 # uid 1000 (workload-clusters/ai-01/pool-gpu.yaml). The volume follows the
 # pool label, not a node name, so a replaced gpu node serves it again; its
-# disk is new, though, so the model is pulled again (about 6.5 GB over Wi-Fi).
+# disk is new, though, so the model is pulled again (about 6.5 GB).
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
 metadata:

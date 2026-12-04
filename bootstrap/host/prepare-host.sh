@@ -227,7 +227,7 @@ fi
 # one L2 segment. The host holds LAB_ADDR, hands out DHCP, and NATs VM
 # traffic out of its uplink. systemd-networkd does all three. These files live in
 # /etc/systemd/network beside netplan's generated ones in /run; netplan
-# doesn't manage this bridge, and reloading doesn't touch wlo1.
+# doesn't manage this bridge, and reloading doesn't touch the uplinks.
 # ConfigureWithoutCarrier: an empty bridge has no carrier until a VM's tap
 # joins it, and the address must exist before that (VMs ping it at boot).
 NETDEV=/etc/systemd/network/50-$LAB_BRIDGE.netdev

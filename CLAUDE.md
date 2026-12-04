@@ -22,9 +22,10 @@ Docs site: `docs/` (Astro Starlight under Bun, published to GitHub Pages by
 - Linux distro: Ubuntu Server 24.04.5 LTS, installed via autoinstall (`helpers/os-install/`).
 - Disks: Linux owns **only** the ADATA SU650 240 GB SSD (own ESP + LVM). The WD 1 TB SSD is
   Windows; the WD 1 TB HDD is unused (candidate for Linux bulk storage later; ask first).
-- Network: **Wi-Fi only** (Intel AC 9461, `wlo1`), on a mesh router behind the ISP router
-  (double NAT, no static routes). Ethernet to the desk isn't possible. The I219-V port is
-  configured but unplugged.
+- Network: **wired, 1 Gbps** (Intel I219-V, `eno2`, to a mesh node; since 2026-12-04), with
+  **Wi-Fi as fallback** (Intel AC 9461, `wlo1`): both DHCP from the mesh router, which sits behind
+  the ISP router (double NAT, no static routes). netplan prefers the wire (route metric 100 vs
+  600); the VM NAT follows whichever is up.
 - Firmware: UEFI, Secure Boot off, BitLocker off, **VT-x and VT-d on**.
 - The 2070 is the only display device (iGPU hidden), so the host is headless once VFIO owns it.
 - A Dell PowerEdge R610 (no GPU, old CPUs) may join later as a second CPU-only hypervisor host.
@@ -137,11 +138,12 @@ notes/            gitignored personal notes: upstream (banlieue) issue drafts, s
 ## Network
 
 - `br-lab` (systemd-networkd, files in `/etc/systemd/network/`): host `10.42.0.1/24`, DHCP
-  `.100–.199`, NAT out of `wlo1`, DNS from the host's resolved on `10.42.0.1`.
+  `.100–.199`, NAT out of the default route (`eno2`, else `wlo1`), DNS from the host's resolved on `10.42.0.1`.
 - k0s nodes get fixed MACs and static addresses below `.100`. - The host is a Tailscale subnet router for `10.42.0.0/24` (the router can't hold static routes),
   with `--accept-dns=false`: MagicDNS as the host's DNS made resolution flaky for host and VMs.
 - The management node `mgmt-01` is `10.42.0.11` (static DHCP lease by MAC, set by bootstrap-mgmt.sh).
-- A Wi-Fi interface can't be bridged; don't try to put VMs on the home LAN.
+- VMs stay on the routed `br-lab`, not the home LAN: a Wi-Fi interface can't be bridged (the
+  fallback uplink), and one subnet per host is the architecture anyway.
 
 ## k0s specifics (easy to get wrong)
 
@@ -183,7 +185,8 @@ notes/            gitignored personal notes: upstream (banlieue) issue drafts, s
 - 8 GB VRAM: stick to small models (roughly 7–8B quantized: GGUF/AWQ/GPTQ, or smaller in fp16).
 - Turing has no bf16, so use fp16 or quantized weights. Some newer kernels (e.g. FlashAttention 2) won't run.
 - Start with Ollama or llama.cpp; try vLLM with small models once the basics work.
-- Wi-Fi is ~70 Mbps: multi-GB CUDA images and model weights are slow to pull. Cache, don't re-pull.
+- Multi-GB CUDA images and model weights still take minutes to pull (and the model is pulled again
+  whenever the gpu node is replaced). Cache, don't re-pull.
 
 ## Roadmap (rough order; status and exit checks in docs: reference/roadmap)
 

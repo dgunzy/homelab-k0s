@@ -13,7 +13,7 @@ spec:
     matchLabels:
       cluster.x-k8s.io/deployment-name: ai-01-cpu
   checks:
-    # First boot downloads k0s and images over Wi-Fi: give it time.
+    # First boot downloads k0s and images: give it time.
     nodeStartupTimeoutSeconds: 1200
     unhealthyNodeConditions:
       - type: Ready

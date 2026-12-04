@@ -92,7 +92,7 @@ spec:
     - name: ai-01-gpu-check
   interval: 1h
   retryInterval: 2m
-  # First start pulls the 3.5 GB image over Wi-Fi.
+  # First start pulls the 3.5 GB image.
   timeout: 30m
   sourceRef:
     kind: OCIRepository
@@ -118,7 +118,7 @@ spec:
     - name: ai-01-inference
   interval: 1h
   retryInterval: 5m
-  # About 6.5 GB over Wi-Fi.
+  # About 6.5 GB.
   timeout: 45m
   sourceRef:
     kind: OCIRepository

@@ -12,14 +12,16 @@ constraint below is a property of this host, not of the architecture.
 |---|---|
 | CPU / RAM | 6 cores / 12 threads, 16 GB |
 | GPU | One consumer GPU (Turing, 8 GB), alone in its IOMMU group |
-| Network | Wi-Fi only, behind a mesh router with no static routes |
+| Network | Wired 1 Gbps to a mesh node, Wi-Fi as fallback; behind a mesh router with no static routes |
 | Disk | One 240 GB SSD for Linux; Windows on its own disk |
 | Availability | Dual-boot: a host only while it's in Linux |
 
 ## What the constraints change
 
-- **Wi-Fi** → a routed VM bridge with NAT, and a Tailscale subnet route to reach it. That turned
-  out to be the better default anyway: [one subnet per host](../../architecture/hosts/).
+- **Wi-Fi** (the only link at first, the fallback now) → a routed VM bridge with NAT, and a
+  Tailscale subnet route to reach it. That turned out to be the better default anyway:
+  [one subnet per host](../../architecture/hosts/). When a cable reached the desk, nothing
+  changed but the uplink: the NAT follows the default route, which prefers the wire.
 - **16 GB of RAM** → the GPU VM's memory is pinned, so it's sized carefully and the GPU pool
   scales to zero when idle; the other VMs allocate lazily. One combined workload cluster rather
   than separate inference and agent clusters.
