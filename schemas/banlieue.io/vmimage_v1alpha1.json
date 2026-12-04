@@ -14,14 +14,14 @@
           "type": "string"
         },
         "cloudConfigs": {
-          "description": "Layered cloud-configs baked into the built artifact for `Url`-kind\nsources (ADR-0037). `banlieue-imagebuilder` fetches each referenced\nSecret in list order, deep-merges their YAML content (maps deep-merge,\nlists concatenate, type-mismatch errors), SSA-applies a single merged\nSecret (`<vmimage-name>-cloud-config-merged`), and passes *that* to\nthe kairos-operator `OSArtifact` as `cloudConfigRef`\n(`auroraboot build-iso --cloud-config`). Empty list = no cloud-config.\nIndex 0 is the base; each subsequent entry layers on top.\nSecretRef-first; see [`CloudConfigSource`] and ADR-0020.\nIgnored for non-`Url` sources.",
+          "description": "Layered cloud-configs baked into the built artifact for `Url`-kind\nsources (ADR-0037). `banlieue-imagebuilder` fetches each referenced\nSecret in list order, deep-merges their YAML content (maps deep-merge,\nlists concatenate, type-mismatch errors), SSA-applies a single merged\nSecret (`<vmimage-name>-cloud-config-merged`), and passes *that* to\nthe kairos-operator `OSArtifact` as `cloudConfigRef`\n(`auroraboot build-iso --cloud-config`). Empty list = no cloud-config.\nIndex 0 is the base; each subsequent entry layers on top.\nSecretRef-first; see `CloudConfigSource` and ADR-0020.\nIgnored for non-`Url` sources.",
           "items": {
             "additionalProperties": false,
-            "description": "Source of a default cloud-config baked into a built image artifact.\n\nMirrors [`CABundleSource`]'s value-or-source shape, but is **secretRef-first**\n(ADR-0020): only `secret_ref` is implemented today, because kairos-operator's\n`OSArtifact.spec.cloudConfigRef` is itself Secret-only and\n`banlieue-imagebuilder` passes this Secret straight through. The `inline` and\n`config_map_ref` variants are reserved for a later change (they will resolve\nby materialising an imagebuilder-owned derived Secret); adding them is an\nadditive, non-breaking CRD change.",
+            "description": "Source of a default cloud-config baked into a built image artifact.\n\nMirrors `CABundleSource`'s value-or-source shape, but is **secretRef-first**\n(ADR-0020): only `secret_ref` is implemented today, because kairos-operator's\n`OSArtifact.spec.cloudConfigRef` is itself Secret-only and\n`banlieue-imagebuilder` passes this Secret straight through. The `inline` and\n`config_map_ref` variants are reserved for a later change (they will resolve\nby materialising an imagebuilder-owned derived Secret); adding them is an\nadditive, non-breaking CRD change.",
             "properties": {
               "secretRef": {
                 "additionalProperties": false,
-                "description": "Key in a Secret in the imagebuild namespace holding the cloud-config\nYAML (key defaults to [`DEFAULT_CLOUD_CONFIG_KEY`]).",
+                "description": "Key in a Secret in the imagebuild namespace holding the cloud-config\nYAML (key defaults to `DEFAULT_CLOUD_CONFIG_KEY`).",
                 "nullable": true,
                 "properties": {
                   "key": {
@@ -83,7 +83,7 @@
         },
         "isoOverlay": {
           "additionalProperties": false,
-          "description": "Additional files overlaid onto a built ISO for `Url`-kind vSphere\nsources (e.g. a hand-verified `grub.cfg`). Resolved by\n`banlieue-imagebuilder` into the kairos-operator `OSArtifact`'s\n`spec.volumes[]` + `spec.artifacts.overlayISOVolume` — the same\n`auroraboot build-iso --overlay-iso` mechanism a hand-run ISO-build\npipeline would use. See [`IsoOverlaySource`] and ADR-0022. Ignored for\n`cloudImage`-kind builds and non-`Url` sources.",
+          "description": "Additional files overlaid onto a built ISO for `Url`-kind vSphere\nsources (e.g. a hand-verified `grub.cfg`). Resolved by\n`banlieue-imagebuilder` into the kairos-operator `OSArtifact`'s\n`spec.volumes[]` + `spec.artifacts.overlayISOVolume` — the same\n`auroraboot build-iso --overlay-iso` mechanism a hand-run ISO-build\npipeline would use. See `IsoOverlaySource` and ADR-0022. Ignored for\n`cloudImage`-kind builds and non-`Url` sources.",
           "nullable": true,
           "properties": {
             "files": {
@@ -91,7 +91,7 @@
               "description": "Explicit key -> ISO-relative-path mapping. At least one entry expected;\nan empty list is accepted but wires nothing into the `OSArtifact`.",
               "items": {
                 "additionalProperties": false,
-                "description": "One overlay file: a key within [`IsoOverlaySource::secret_ref`] mapped to\na destination path relative to the built ISO's root.",
+                "description": "One overlay file: a key within `IsoOverlaySource::secret_ref` mapped to\na destination path relative to the built ISO's root.",
                 "properties": {
                   "key": {
                     "description": "Key within the overlay Secret holding this file's content.",
@@ -171,7 +171,7 @@
             "description": "One backend's mapping for a VMImage: which provider class it applies to,\nand how to find (or import) the image there.",
             "properties": {
               "checksum": {
-                "description": "Optional checksum for imported images. Format: `<alg>:<hex>`,\ne.g. `sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b...`.\nSupported algorithms: `sha256`, `sha512`. Provider import Jobs verify\nthe built artifact against this value before writing it to the backend\nand fail closed on mismatch or an unsupported algorithm.",
+                "description": "Optional checksum for imported images. Format: `<alg>:<hex>`,\ne.g. `sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b...`.\nSupported algorithms: `sha256`, `sha512`. For a `Url` source,\n`banlieue-imagebuilder` verifies the built artifact against this value\nonce the build finishes and fails the build closed on mismatch or an\nunsupported algorithm (ADR-0010, amendment 2026-11-26); it is optional\nbecause the build measures the artifact itself.",
                 "nullable": true,
                 "type": "string"
               },
@@ -185,7 +185,8 @@
                 "enum": [
                   "Template",
                   "BackingFile",
-                  "Url"
+                  "Url",
+                  "OciArtifact"
                 ],
                 "type": "string"
               },
@@ -194,7 +195,7 @@
                 "type": "string"
               },
               "ref": {
-                "description": "Provider-interpreted reference:\n  vsphere + Template:     template name e.g. \"ubuntu-22.04-cloudinit\"\n  proxmox + Template:     template VMID e.g. \"9000\"\n  libvirt + BackingFile:  path e.g. \"/var/lib/libvirt/images/ubuntu.qcow2\"\n  * + Url:                ignored; uses `importFrom`",
+                "description": "Provider-interpreted reference:\n  vsphere + Template:     template name e.g. \"ubuntu-22.04-cloudinit\"\n  proxmox + Template:     template VMID e.g. \"9000\"\n  libvirt + BackingFile:  path e.g. \"/var/lib/libvirt/images/ubuntu.qcow2\"\n  firecracker + OciArtifact: `<repository>@sha256:<manifest digest>`\n  * + Url:                ignored; uses `importFrom`",
                 "type": "string"
               }
             },
@@ -213,7 +214,7 @@
         },
         "template": {
           "additionalProperties": false,
-          "description": "How the backend **template** is built from a `Url` source (root\nfolder, network, disk, CPU / memory / firmware / NIC, force knobs).\nEvery field is optional and falls back to a built-in default. Only\nmeaningful for `Url` sources, with one exception: for a vSphere\n`Template` source (an existing template banlieue adopts and never\nbuilds) only `rootFolder` is read, to find the template in\n`<rootFolder>/<failure-domain>`; every other field is ignored.\nIgnored for `BackingFile`. See [`VMImageTemplate`], ADR-0020 and\nADR-0104.",
+          "description": "How the backend **template** is built from a `Url` source (root\nfolder, network, disk, CPU / memory / firmware / NIC, force knobs).\nEvery field is optional and falls back to a built-in default. Only\nmeaningful for `Url` sources, with one exception: for a vSphere\n`Template` source (an existing template banlieue adopts and never\nbuilds) only `rootFolder` is read, to find the template in\n`<rootFolder>/<failure-domain>`; every other field is ignored.\nIgnored for `BackingFile`. See `VMImageTemplate`, ADR-0020 and\nADR-0104.",
           "nullable": true,
           "properties": {
             "cpus": {
@@ -246,7 +247,7 @@
                 },
                 "type": {
                   "default": "thin",
-                  "description": "Provisioning hint: `thin` (default), `thick`, or `eagerZeroed`. Reuses\nthe backend-agnostic [`DiskProvisioning`] shared with `VMClass` /\n`VSphereMachine`; eager-zeroing is the `eagerZeroed` variant, not a\nseparate flag. Providers honor it on a best-effort basis.",
+                  "description": "Provisioning hint: `thin` (default), `thick`, or `eagerZeroed`. Reuses\nthe backend-agnostic `DiskProvisioning` shared with `VMClass` /\n`VSphereMachine`; eager-zeroing is the `eagerZeroed` variant, not a\nseparate flag. Providers honor it on a best-effort basis.",
                   "enum": [
                     "thin",
                     "thick",
@@ -258,7 +259,7 @@
               "type": "object"
             },
             "firmware": {
-              "description": "Firmware for the template (`govc vm.create -firmware`). Reuses the\nbackend-agnostic [`Firmware`] hint (`bios` / `efi` / `efi-secure`). When\nunset, defaults to `efi`. vSphere maps `efi-secure` to EFI with secure\nboot enabled.",
+              "description": "Firmware for the template (`govc vm.create -firmware`). Reuses the\nbackend-agnostic `Firmware` hint (`bios` / `efi` / `efi-secure`). When\nunset, defaults to `efi`. vSphere maps `efi-secure` to EFI with secure\nboot enabled.",
               "enum": [
                 "bios",
                 "efi",
@@ -283,7 +284,7 @@
             },
             "installMode": {
               "default": "immediate",
-              "description": "How the template's install step is driven. See [`InstallMode`] and\nADR-0021 / ADR-0040.",
+              "description": "How the template's install step is driven. See `InstallMode` and\nADR-0021 / ADR-0040.",
               "enum": [
                 "immediate",
                 "deferred",
@@ -350,7 +351,7 @@
         },
         "trustedBoot": {
           "additionalProperties": false,
-          "description": "Requests a Trusted Boot (UKI) artifact instead of a classic\nkernel+initrd one, for `Url`-kind vSphere sources. Resolved by\n`banlieue-imagebuilder` into the kairos-operator `OSArtifact`'s\n`spec.artifacts.uki.{iso,keysVolume}` (replacing the plain\n`artifacts.iso` request) — the `auroraboot build-uki` mechanism. See\n[`TrustedBootSource`] and ADR-0051. Ignored for `cloudImage`-kind\nbuilds and non-`Url` sources.",
+          "description": "Requests a Trusted Boot (UKI) artifact instead of a classic\nkernel+initrd one, for `Url`-kind vSphere sources. Resolved by\n`banlieue-imagebuilder` into the kairos-operator `OSArtifact`'s\n`spec.artifacts.uki.{iso,keysVolume}` (replacing the plain\n`artifacts.iso` request) — the `auroraboot build-uki` mechanism. See\n`TrustedBootSource` and ADR-0051. Ignored for `cloudImage`-kind\nbuilds and non-`Url` sources.",
           "nullable": true,
           "properties": {
             "secretRef": {
@@ -393,7 +394,7 @@
           "nullable": true,
           "properties": {
             "checksum": {
-              "description": "Expected checksum (`<alg>:<hex>`) of the built artifact, copied from the\n`Url` source the build serves. Consumers that stream the artifact to a\nbackend MUST verify it against this value and fail closed on mismatch\n(security review 2026-07-31, SEC-004) — the value lives here, next to\nthe PVC reference, so no consumer has to re-derive which source the\nshared build came from.",
+              "description": "`sha256:<hex>` of the built artifact file, measured by\n`banlieue-imagebuilder` from the file on the artifacts PVC once the\nbuild finished (ADR-0010, amendment 2026-11-26); for a pre-laid build,\nof the pre-laid file (ADR-0113). Set only at phase `Ready`: while it\nis being measured the phase is `Building` with reason `DigestPending`.\nWhen the `Url` source declares a checksum, the build is verified\nagainst it first and fails closed on mismatch. Consumers that stream\nthe artifact to a backend MUST verify it against this value and fail\nclosed on mismatch (security review 2026-07-31, SEC-004); a cloud\npublisher names the published version by it (ADR-0162 Decision 6).",
               "nullable": true,
               "type": "string"
             },
@@ -569,10 +570,59 @@
             "additionalProperties": false,
             "description": "Readiness of a VMImage on one specific Provider.",
             "properties": {
+              "ec2": {
+                "additionalProperties": false,
+                "description": "`ec2` `Provider`s only: what EC2's `DescribeImages` reports of the AMI\nin `resolvedRef`, read by the provider so the controller and the\nscheduler can decide without calling EC2 (roadmap 24 phase E). Unset\non every other backend, and until the provider has read the AMI.",
+                "nullable": true,
+                "properties": {
+                  "architecture": {
+                    "description": "The AMI's architecture: EC2's `x86_64` is `amd64`, `arm64` is\n`arm64`. An AMI of any other architecture is not made ready.",
+                    "enum": [
+                      "amd64",
+                      "arm64"
+                    ],
+                    "type": "string"
+                  },
+                  "bootMode": {
+                    "description": "`bootMode` (`uefi`, `legacy-bios`, `uefi-preferred`); unset when the\nAMI leaves it to the instance type.",
+                    "maxLength": 32,
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "enaSupport": {
+                    "description": "`enaSupport`.",
+                    "type": "boolean"
+                  },
+                  "rootDeviceName": {
+                    "description": "The AMI's root device name (`/dev/xvda`, `/dev/sda1`): the device the\n`EC2Machine`'s root volume mapping must name, or EC2 adds the volume\nbeside the AMI's own instead of resizing it.",
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "pattern": "^/dev/[a-z0-9]+$",
+                    "type": "string"
+                  },
+                  "tpmSupport": {
+                    "description": "`tpmSupport`: `v2.0` for an AMI registered for NitroTPM.",
+                    "maxLength": 32,
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "architecture",
+                  "rootDeviceName"
+                ],
+                "type": "object"
+              },
               "message": {
                 "description": "Long human-readable detail.",
                 "nullable": true,
                 "type": "string"
+              },
+              "minOsDiskSizeGiB": {
+                "description": "Cloud `Provider`s only (ADR-0162 Decision 4, ADR-0160 Decision 4): the\nsmallest OS disk, in GiB, a VM booting the published image may have.\nUnset until the publish reports it.",
+                "minimum": 0,
+                "nullable": true,
+                "type": "integer"
               },
               "providerName": {
                 "description": "Name of the Provider.",
@@ -592,9 +642,21 @@
                 "type": "string"
               },
               "resolvedRef": {
-                "description": "Resolved concrete reference on the backend, for backends with one\nreference per provider. Proxmox: VMID. Libvirt: path. Unset for\nvSphere, whose per-zone references are in [`Self::zones`] (ADR-0104).",
+                "description": "Resolved concrete reference on the backend, for backends with one\nreference per provider. Proxmox: VMID. Libvirt: path. Azure: the\nCompute Gallery image version resource ID. Unset for\nvSphere, whose per-zone references are in `Self::zones` (ADR-0104).",
                 "nullable": true,
                 "type": "string"
+              },
+              "sourceDigest": {
+                "description": "Cloud `Provider`s only (ADR-0162 Decision 4): the digest\n(`sha256:<hex>`) of the build the published image in `resolvedRef`\nwas made from. Unset for a `Template` source, which banlieue did not\npublish.",
+                "nullable": true,
+                "type": "string"
+              },
+              "supersededRefs": {
+                "description": "Cloud `Provider`s only (ADR-0162 Decision 8): images this `VMImage`\npublished into this `Provider` for an earlier digest, still waiting to\nbe deleted because a machine references them or the delete has not\nfinished. Emptied as each is deleted; recorded here because the\nprovider can read a published image only by its name.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               },
               "zones": {
                 "description": "Per-zone (per-`Provider.status.failureDomains[]`) readiness. Populated\nby the vSphere provider for both `Url` sources (import progress) and\n`Template` sources (whether the adopted template exists in each zone's\nfolder, ADR-0104). For `Url`, `ready` means every zone is ready; for\n`Template` it means at least one zone is, and the scheduler places\nVMs only in ready zones. Empty for backends without zones (libvirt,\nProxmox).",
@@ -619,12 +681,12 @@
                       "type": "string"
                     },
                     "resolvedRef": {
-                      "description": "The template's bare display name within this zone once ready — the\nvalue a provider passes to a name-based template lookup. NOT a\ndecorated string (no `[dc]`/folder prefix): the folder lives in\n[`Self::template_folder`], kept separate so a lookup can be built\nfrom structured fields instead of parsing this one.",
+                      "description": "The template's bare display name within this zone once ready — the\nvalue a provider passes to a name-based template lookup. NOT a\ndecorated string (no `[dc]`/folder prefix): the folder lives in\n`Self::template_folder`, kept separate so a lookup can be built\nfrom structured fields instead of parsing this one.",
                       "nullable": true,
                       "type": "string"
                     },
                     "templateFolder": {
-                      "description": "The vCenter folder path (relative to the datacenter's VM folder,\ne.g. `templates/cluster-01`) the template in [`Self::resolved_ref`]\nlives in: `<spec.template.rootFolder>/<zone>` for both `Url` imports\n(ADR-0020 Decision #5) and `Template` sources (ADR-0104). Unset while\nthe zone is not ready.",
+                      "description": "The vCenter folder path (relative to the datacenter's VM folder,\ne.g. `templates/cluster-01`) the template in `Self::resolved_ref`\nlives in: `<spec.template.rootFolder>/<zone>` for both `Url` imports\n(ADR-0020 Decision #5) and `Template` sources (ADR-0104). Unset while\nthe zone is not ready.",
                       "nullable": true,
                       "type": "string"
                     }

@@ -26,7 +26,7 @@
                       "type": "string"
                     },
                     "volume": {
-                      "description": "Volume name within [`LibvirtMachineSpec::pool`]: the backing image\nfor [`BackingVolume`](LibvirtBootSourceKind::BackingVolume), or the\ninstaller ISO for\n[`InstallMedia`](LibvirtBootSourceKind::InstallMedia).",
+                      "description": "Volume name within `LibvirtMachineSpec::pool`: the backing image\nfor `BackingVolume`, or the\ninstaller ISO for\n`InstallMedia`.",
                       "type": "string"
                     }
                   },
@@ -284,6 +284,12 @@
                   "description": "Reference to the banlieue `Provider` whose connection details describe\nthe target libvirt host.",
                   "properties": {
                     "name": {
+                      "description": "Name of the `Provider`.",
+                      "type": "string"
+                    },
+                    "namespace": {
+                      "description": "Namespace of the `Provider`. Defaults to the referrer's namespace.\n\nOnly `banlieue-controller` may set this: a machine naming a provider in\nanother namespace is a placement that skipped scheduling, so an\nadmission policy reserves the field to the controller's identity.",
+                      "nullable": true,
                       "type": "string"
                     }
                   },
@@ -294,7 +300,7 @@
                 },
                 "tpmEnabled": {
                   "default": false,
-                  "description": "Attach an emulated TPM 2.0 device (swtpm), resolved from the VM's\n`VMClass.spec.tpmEnabled` (ADR-0039).\n\nThe device must exist before first boot, because Kairos's `kcrypt`\nseals LUKS keys to it during the unattended install — which is why\n`tpmEnabled` only makes sense paired with\n[`LibvirtBootSource::InstallMedia`] (ADR-0040, ADR-0048).\n\nswtpm keys its state by domain UUID, so a new domain always gets a\nfresh TPM. The corollary is that a domain carrying TPM state must\nnever be cloned, and that `undefine` must pass\n`VIR_DOMAIN_UNDEFINE_TPM` or that state outlives the VM (ADR-0050\nDecision 5).",
+                  "description": "Attach an emulated TPM 2.0 device (swtpm), resolved from the VM's\n`VMClass.spec.tpmEnabled` (ADR-0039).\n\nThe device must exist before first boot, because Kairos's `kcrypt`\nseals LUKS keys to it during the unattended install — which is why\n`tpmEnabled` only makes sense paired with\n`LibvirtBootSource::InstallMedia` (ADR-0040, ADR-0048).\n\nswtpm keys its state by domain UUID, so a new domain always gets a\nfresh TPM. The corollary is that a domain carrying TPM state must\nnever be cloned, and that `undefine` must pass\n`VIR_DOMAIN_UNDEFINE_TPM` or that state outlives the VM (ADR-0050\nDecision 5).",
                   "type": "boolean"
                 },
                 "userData": {

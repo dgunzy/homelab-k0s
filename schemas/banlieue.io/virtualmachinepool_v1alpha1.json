@@ -72,7 +72,7 @@
           "type": "integer"
         },
         "readiness": {
-          "description": "Which member condition makes it claimable. See [`PoolReadiness`].\n\n**Required, with no default** (ADR-0046 Decision 2). `GuestReady` is\nthe correct answer for a Deferred-mode image and would be the natural\ndefault — but nothing publishes that condition until ADR-0043 lands,\nso defaulting to it would leave every pool at zero warm members\nforever, with no error. A field whose wrong value produces silence\nrather than a failure is one the operator has to state out loud.",
+          "description": "Which member condition makes it claimable. See `PoolReadiness`.\n\n**Required, with no default** (ADR-0046 Decision 2). `GuestReady` is\nthe correct answer for a Deferred-mode image and would be the natural\ndefault — but nothing publishes that condition until ADR-0043 lands,\nso defaulting to it would leave every pool at zero warm members\nforever, with no error. A field whose wrong value produces silence\nrather than a failure is one the operator has to state out loud.",
           "enum": [
             "GuestReady",
             "InfrastructureReady"
@@ -446,7 +446,7 @@
                   "properties": {
                     "configMapRef": {
                       "additionalProperties": false,
-                      "description": "Key in a ConfigMap in the VirtualMachine's namespace (key defaults to\n[`DEFAULT_USER_DATA_KEY`]).",
+                      "description": "Key in a ConfigMap in the VirtualMachine's namespace (key defaults to\n`DEFAULT_USER_DATA_KEY`).",
                       "nullable": true,
                       "properties": {
                         "key": {
@@ -466,7 +466,7 @@
                     },
                     "secretRef": {
                       "additionalProperties": false,
-                      "description": "Key in a Secret in the VirtualMachine's namespace (key defaults to\n[`DEFAULT_USER_DATA_KEY`]).",
+                      "description": "Key in a Secret in the VirtualMachine's namespace (key defaults to\n`DEFAULT_USER_DATA_KEY`).",
                       "nullable": true,
                       "properties": {
                         "key": {

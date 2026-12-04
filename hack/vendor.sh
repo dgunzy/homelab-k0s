@@ -17,12 +17,20 @@ set -euo pipefail
 CERT_MANAGER_VERSION="v1.21.3"
 CAPI_VERSION="v1.14.4"            # Cluster API core, v1beta2 contract
 K0SMOTRON_VERSION="v2.3.1"        # bootstrap + control plane providers, v1beta2 contract
-BANLIEUE_VERSION="v0.5.8"         # keep in step with prepare-host.sh (host binary)
-# banlieue signs a checksums file per release; the others don't publish one
-# for these manifests, so their review is the git diff.
-BANLIEUE_COMPONENTS_SHA256="ac6f145385bce3fa402b1f8480485361d6318f798c6cb325db39766ea9875d04"
-BANLIEUE_CRDS_SHA256="c1cffa32857cbdab40022c92a96eb57353f035711317b0b06818ef980b0e8a17"
-BANLIEUE_ADMISSION_SHA256="156b0a4660cfa69aa140137f2bf22600bb257422e125a273dd5189a73779fa10"
+# banlieue runs a build of its main branch, not a release, until GPU
+# passthrough (ADR-0136, merged as #286) ships in one. A main build publishes
+# its manifests as an artifact of its CI run (kept 90 days) and its image as
+# sha-<short commit>; the commit, the run, the image digest and the artifact
+# checksums are all pinned. Keep in step with prepare-host.sh (host binary)
+# and bootstrap-mgmt.sh. Back to a release: its tag in BANLIEUE_VERSION, the
+# release's checksums below, BANLIEUE_RUN="".
+BANLIEUE_VERSION="main"
+BANLIEUE_COMMIT="28d4bdf633438e8b2bc77e3ed655c7718f36a261"
+BANLIEUE_RUN="47359765445"        # firestoned/banlieue build.yaml, push to main at BANLIEUE_COMMIT
+BANLIEUE_IMAGE_DIGEST="sha256:afc9e21d9d4d55ee6e125779328718fd037b2eca1b25488e7a0b41c8312bc073"      # ghcr.io/firestoned/banlieue:sha-<short>, cosign-signed by that run
+BANLIEUE_COMPONENTS_SHA256="bcef825aad94653d058d18e943edf71904f6d76a5eeb4a81cc80327476a92a80"
+BANLIEUE_CRDS_SHA256="0de9532e4aa13c809fed1b1dfc6244a28ad679c758ae35a961ffd32f135e01e5"
+BANLIEUE_ADMISSION_SHA256="5c05c8c657ef4b75f8eca9ca0c41aa689069c02e0536c92e28c00bacdfc07000"
 # Workload-cluster add-ons (cluster-addons/), applied into workload clusters.
 GPU_OPERATOR_VERSION="v26.7.2"
 GPU_OPERATOR_CHART_SHA256="a94a88628a90fac1df8d47469baf14dd352126553f30fd1ecd8e182516ae1bf6"
@@ -38,6 +46,8 @@ log() { printf '==> %s\n' "$*"; }
 fetch() {
   local url="$1" dest="$2" sum="${3:-}" filter="${4:-}" got
   curl -fsSL -o "$tmp/dl" "$url"
+  # A CI artifact unpacked under $tmp: record where it came from instead.
+  url="${url/#file:\/\/$tmp\/banlieue-main/https://github.com/firestoned/banlieue/actions/runs/$BANLIEUE_RUN release-manifests}"
   got="$(shasum -a 256 "$tmp/dl" | awk '{print $1}')"
   if [[ -n "$sum" && "$got" != "$sum" ]]; then
     echo "checksum mismatch for $url: want $sum, got $got" >&2; exit 1
@@ -83,17 +93,39 @@ fetch "$(gh_dl k0sproject/k0smotron "$K0SMOTRON_VERSION" bootstrap-components.ya
 fetch "$(gh_dl k0sproject/k0smotron "$K0SMOTRON_VERSION" control-plane-components.yaml)" \
   "$root/infrastructure/k0smotron/control-plane-components.yaml" "" drop_namespaces
 
-fetch "$(gh_dl firestoned/banlieue "$BANLIEUE_VERSION" infrastructure-components.yaml)" \
-  "$root/infrastructure/banlieue/infrastructure-components.yaml" "$BANLIEUE_COMPONENTS_SHA256"
+# banlieue_url <file>: the release asset, or (main) a file:// URL into the
+# pinned CI run's release-manifests artifact (gh, authenticated as you).
+banlieue_url() {
+  if [[ -z "$BANLIEUE_RUN" ]]; then gh_dl firestoned/banlieue "$BANLIEUE_VERSION" "$1"; return; fi
+  if [[ ! -d "$tmp/banlieue-main" ]]; then
+    gh run download "$BANLIEUE_RUN" -R firestoned/banlieue -n release-manifests -D "$tmp/banlieue-main"
+  fi
+  printf 'file://%s/%s' "$tmp/banlieue-main" "$1"
+}
+
+# A main build renders its manifests with the workspace's version tag, which
+# names a release image, not this commit's. Pin every banlieue image to the
+# commit's image by digest, the way a release pins its own (ADR-0103).
+banlieue_pin_image() {
+  [[ -z "$BANLIEUE_RUN" ]] && return
+  TAG="sha-${BANLIEUE_COMMIT:0:7}" DIGEST="$BANLIEUE_IMAGE_DIGEST" perl -pi -e '
+    s{(image: ghcr\.io/firestoned/banlieue):v[0-9.]+$}{$1:$ENV{TAG}\@$ENV{DIGEST}};
+    s{^(    tag:) v[0-9.]+$}{$1 $ENV{TAG}\n    digest: $ENV{DIGEST}};' "$1"
+  ! grep -qE 'ghcr\.io/firestoned/banlieue:v|^    tag: v' "$1" \
+    || { echo "banlieue_pin_image: an image is still on a version tag" >&2; exit 1; }
+}
+
+fetch "$(banlieue_url infrastructure-components.yaml)" \
+  "$root/infrastructure/banlieue/infrastructure-components.yaml" "$BANLIEUE_COMPONENTS_SHA256" banlieue_pin_image
 # ValidatingAdmissionPolicies (banlieue ADR-0007), e.g. a VirtualMachine may
 # only reference user-data its creator could read itself (ADR-0042).
-fetch "$(gh_dl firestoned/banlieue "$BANLIEUE_VERSION" admission-policies.yaml)" \
+fetch "$(banlieue_url admission-policies.yaml)" \
   "$root/infrastructure/banlieue/admission-policies.yaml" "$BANLIEUE_ADMISSION_SHA256"
 
-# banlieue isn't in the flux-schema ecosystem catalog yet: extract its CRDs'
+# The flux-schema catalog's banlieue schemas trail the build we run: extract its CRDs'
 # schemas so CI can validate Provider, VMImage, VirtualMachine, ...
 log "schemas/ <- banlieue $BANLIEUE_VERSION crds.yaml"
-curl -fsSL -o "$tmp/crds.yaml" "$(gh_dl firestoned/banlieue "$BANLIEUE_VERSION" crds.yaml)"
+curl -fsSL -o "$tmp/crds.yaml" "$(banlieue_url crds.yaml)"
 [[ "$(shasum -a 256 "$tmp/crds.yaml" | awk '{print $1}')" == "$BANLIEUE_CRDS_SHA256" ]] \
   || { echo "checksum mismatch for banlieue crds.yaml" >&2; exit 1; }
 rm -rf "$root/schemas/banlieue.io" "$root/schemas/infrastructure.banlieue.io"

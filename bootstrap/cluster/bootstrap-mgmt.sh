@@ -19,9 +19,11 @@
 set -euo pipefail
 
 # --- Pins ---------------------------------------------------------------------
-# banlieue's k0s bootstrap script at the release prepare-host.sh installs.
-BANLIEUE_VERSION="0.5.8"
-BANLIEUE_SCRIPT_SHA256="b23a99686a35be5e31b9cc17df38d361445c90fe91b303cdfc9a330079705adf"
+# banlieue's k0s bootstrap script at the build prepare-host.sh installs: a git
+# ref, the release tag (vX.Y.Z) or, while banlieue runs from main (see
+# hack/vendor.sh), that commit.
+BANLIEUE_REF="28d4bdf633438e8b2bc77e3ed655c7718f36a261"
+BANLIEUE_SCRIPT_SHA256="7f16044ba84553f3f4e10681dd96f785a53c65cdd13fdc966a265e9e37245d3a"
 # Flux Operator: deliberately the latest release (test cluster; Flux keeps it
 # current afterwards from the signed distribution artifact).
 FLUX_OPERATOR_INSTALL="https://github.com/controlplaneio-fluxcd/flux-operator/releases/latest/download/install.yaml"
@@ -45,11 +47,11 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 sudo -n true 2>/dev/null || die "needs passwordless sudo"
 
 banlieue_script() {
-  local s="$HOME/.cache/homelab/bootstrap-k0s-cluster-v$BANLIEUE_VERSION.sh"
+  local s="$HOME/.cache/homelab/bootstrap-k0s-cluster-$BANLIEUE_REF.sh"
   if [[ ! -f "$s" ]]; then
     mkdir -p "$(dirname "$s")"
     curl -fsSLo "$s.tmp" \
-      "https://raw.githubusercontent.com/firestoned/banlieue/v$BANLIEUE_VERSION/scripts/bootstrap-k0s-cluster.sh" \
+      "https://raw.githubusercontent.com/firestoned/banlieue/$BANLIEUE_REF/scripts/bootstrap-k0s-cluster.sh" \
       || die "could not download banlieue's bootstrap script"
     mv "$s.tmp" "$s"
   fi
@@ -83,7 +85,7 @@ step_node() {
     sudo networkctl reload
   fi
 
-  log "banlieue bootstrap (v$BANLIEUE_VERSION): vms config apply kubeconfig"
+  log "banlieue bootstrap (${BANLIEUE_REF:0:12}): vms config apply kubeconfig"
   run_banlieue vms
   run_banlieue config
   run_banlieue apply

@@ -345,7 +345,7 @@
           "properties": {
             "configMapRef": {
               "additionalProperties": false,
-              "description": "Key in a ConfigMap in the VirtualMachine's namespace (key defaults to\n[`DEFAULT_USER_DATA_KEY`]).",
+              "description": "Key in a ConfigMap in the VirtualMachine's namespace (key defaults to\n`DEFAULT_USER_DATA_KEY`).",
               "nullable": true,
               "properties": {
                 "key": {
@@ -365,7 +365,7 @@
             },
             "secretRef": {
               "additionalProperties": false,
-              "description": "Key in a Secret in the VirtualMachine's namespace (key defaults to\n[`DEFAULT_USER_DATA_KEY`]).",
+              "description": "Key in a Secret in the VirtualMachine's namespace (key defaults to\n`DEFAULT_USER_DATA_KEY`).",
               "nullable": true,
               "properties": {
                 "key": {
@@ -427,6 +427,11 @@
             "type": "object"
           },
           "type": "array"
+        },
+        "attestationSubject": {
+          "description": "Mirrored from the infra CR's `status.attestationSubject` (ADR-0143\nDecision 3): the exact certificate subject CN the host's signer sets\nfor a guest that attests with `x509pop` (the `firecracker` class, and\na `cloud-hypervisor` host that opted in, ADR-0146). Public, carrying\nno authorization; mirrored onward onto a bound `VirtualMachineClaim`.",
+          "nullable": true,
+          "type": "string"
         },
         "conditions": {
           "description": "Standard Kubernetes conditions. Required types:\n  `Ready`               — overall readiness\n  `Scheduled`           — placement decision exists and is current\n  `PlacementValid`      — current placement satisfies the spec\n  `InfrastructureReady` — mirrors the infra CR's Ready condition\nOptional:\n  `Migrating`           — true while a migration is in progress\n  `Paused`              — present (True) only while `spec.paused`\n                          suspends reconciliation",
@@ -559,6 +564,47 @@
           "nullable": true,
           "type": "string"
         },
+        "placementFailures": {
+          "description": "Failure domains whose backend refused to create this VM, most recent\nlast (ADR-0173). Written by the controller when the infra CR of the\nrecorded placement reports `VMCreated=False` with reason\n`ZoneUnavailable`; each entry excludes its failure domain from this\nVM's placement for an exponentially growing, bounded time. Cleared\nonce the infrastructure reports provisioned.",
+          "items": {
+            "additionalProperties": false,
+            "description": "One failure domain whose backend refused to create a VM (ADR-0173).",
+            "properties": {
+              "failureDomain": {
+                "description": "The failure domain that refused it.",
+                "type": "string"
+              },
+              "failures": {
+                "description": "Consecutive failures in this failure domain; the exclusion doubles\nwith each.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "lastFailureTime": {
+                "description": "The infra CR's `lastTransitionTime` for the latest failure: a\nfailure is counted once, when it is later than this.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "providerName": {
+                "description": "The `Provider` the VM was placed on.",
+                "type": "string"
+              },
+              "reason": {
+                "description": "The infra CR's `VMCreated` reason, such as `ZoneUnavailable`.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "failureDomain",
+              "failures",
+              "lastFailureTime",
+              "providerName",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "maxItems": 8,
+          "type": "array"
+        },
         "scheduled": {
           "additionalProperties": false,
           "description": "Current scheduling decision. Absent until first successful schedule.",
@@ -638,6 +684,13 @@
         },
         "tpmEndorsementCertificates": {
           "description": "Mirrored from the infra CR's `status.tpmEndorsementCertificates`\n(ADR-0045). The anchor a verifier checks an attestation quote\nagainst; mirrored onward onto a bound `VirtualMachineClaim` so a\nconsumer needs one GET.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tpmEndorsementPublicKeys": {
+          "description": "Mirrored from the infra CR's `status.tpmEndorsementPublicKeys`\n(ADR-0167 Decision 1): the TPM's endorsement key public keys, PEM\n`SubjectPublicKeyInfo`, where the backend publishes a public key and no\ncertificate (an `EC2Machine` with NitroTPM, read host-side from the\nEC2 API). `tpmEndorsementCertificates` stays empty on such a machine.\nMirrored onward onto a bound `VirtualMachineClaim`.",
           "items": {
             "type": "string"
           },

@@ -4,9 +4,11 @@ apiVersion: schema.plugin.fluxcd.io/v1beta1
 kind: Config
 validate:
   schemaLocation:
+    # First match wins. Ours first: banlieue's, extracted by hack/vendor.sh from the
+    # build we run, are newer than the catalog's copy of a release.
+    - ./schemas
     - default      # Kubernetes + Flux, built into the plugin
     - ecosystem    # CNCF catalog: cert-manager, Cluster API, k0smotron, Flux Operator, ...
-    - ./schemas    # banlieue (not in the catalog yet): extracted by hack/vendor.sh
   skipJSONPath:
     - Secret:/sops
   skipMissingSchemas: false

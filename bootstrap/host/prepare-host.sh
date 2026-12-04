@@ -17,9 +17,17 @@
 set -euo pipefail
 
 # --- Pins (the same on every host) --------------------------------------------
-BANLIEUE_VERSION="0.5.8"
-# From the release's checksums.sha256 (signed with the release).
-BANLIEUE_SHA256="9349f65cf9cbbd86edf8ddaaa45c0e7a4d470ff597236e25fc0572265b23c814"
+# A build of banlieue's main branch until GPU passthrough is released (see
+# hack/vendor.sh): the checksums of the CI run's cosign-verified
+# banlieue-linux-amd64.tar.gz and of the binary in it. A CI artifact needs
+# GitHub auth, so hack/banlieue-host-binary.sh fetches and verifies it on a
+# workstation and copies it here; run with BANLIEUE_TARBALL=<that file>.
+# The installed binary is recognised by its checksum, not `--version`: a main
+# build reports the workspace version (0.7.1), the same as the release without
+# VFIO. For a release: BANLIEUE_VERSION=X.Y.Z and its checksums.sha256 line.
+BANLIEUE_VERSION="main-28d4bdf"
+BANLIEUE_SHA256="9e477cb730fa55f803d4f67986fcc2cecd1e2452b9cf090f2651ca1384b9da08"
+BANLIEUE_BINARY_SHA256="0d3db36ff01abc061835a8e3a8dc7ce313f6bd8db5a195ce6745408977838003"
 K0SCTL_VERSION="0.31.3"
 K0SCTL_SHA256="c055473be106deead180594f2610b8cca5fec97e69a710c92c1f26088bbd2255"
 TAILSCALE_VERSION="1.104.7"
@@ -337,22 +345,35 @@ fi
 # firmware, the guest uid range, polkit rule and template units, and later
 # runs as this host's provider. Its install is itself idempotent; it leaves
 # the provider unit disabled until the host gets a cluster credential.
-if [[ "$(banlieue --version 2>/dev/null)" != *"$BANLIEUE_VERSION"* ]]; then
+if [[ "$(sha256sum /usr/local/bin/banlieue 2>/dev/null | cut -d" " -f1)" != "$BANLIEUE_BINARY_SHA256" ]]; then
   log "Installing banlieue $BANLIEUE_VERSION"
   tmp=$(mktemp -d)
-  curl -fsSLo "$tmp/banlieue.tar.gz" \
-    "https://github.com/firestoned/banlieue/releases/download/v$BANLIEUE_VERSION/banlieue-linux-amd64.tar.gz"
+  if [[ -n "${BANLIEUE_TARBALL:-}" ]]; then
+    cp "$BANLIEUE_TARBALL" "$tmp/banlieue.tar.gz"
+  elif [[ "$BANLIEUE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    curl -fsSLo "$tmp/banlieue.tar.gz" \
+      "https://github.com/firestoned/banlieue/releases/download/v$BANLIEUE_VERSION/banlieue-linux-amd64.tar.gz"
+  else
+    die "banlieue $BANLIEUE_VERSION is a CI build: fetch it with hack/banlieue-host-binary.sh, then BANLIEUE_TARBALL=<file>"
+  fi
   echo "$BANLIEUE_SHA256  $tmp/banlieue.tar.gz" | sha256sum -c --quiet -
   tar -xzf "$tmp/banlieue.tar.gz" -C "$tmp" banlieue
+  echo "$BANLIEUE_BINARY_SHA256  $tmp/banlieue" | sha256sum -c --quiet -
   install -m 0755 "$tmp/banlieue" /usr/local/bin/banlieue
   rm -rf "$tmp"
 fi
+# With a GPU: host device class `gpu` is the GPU's first function (banlieue
+# ADR-0136). Its other functions share the IOMMU group and go with it; the
+# install checks the group (all on vfio-pci, no ACS override, root 0600 nodes).
+device_class=()
+if gpu_passthrough; then device_class=(--device-class "gpu=$GPU_PCI_SLOT.0"); fi
 log "banlieue host cloud-hypervisor install"
 banlieue host cloud-hypervisor install \
   --provider-name "$PROVIDER_NAME" \
   --network-class "default=$LAB_BRIDGE" \
   --storage-class "default=$CH_STORAGE" \
-  --guest-memory-max "$GUEST_MEMORY_MAX"
+  --guest-memory-max "$GUEST_MEMORY_MAX" \
+  "${device_class[@]}"
 
 # --- Summary ------------------------------------------------------------------
 # Also true on a re-run before the reboot that the first run asked for.
