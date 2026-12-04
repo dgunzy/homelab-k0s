@@ -24,6 +24,7 @@ scripts or manifests.
 | A guest can't take the GPU if one function of the card is left on a host driver | Everything in an IOMMU group goes to one owner | Bind every function to `vfio-pci`, ordered ahead of the drivers that would claim them |
 | The first GPU worker joined the cluster without a working driver | `ubuntu-drivers` installed the prebuilt module for the newest kernel in the archive, not the image's; the module for the image's kernel needed a driver version the archive no longer has. The bootstrap runs as one script without `set -e`, so `nvidia-smi` failing didn't stop k0s | Build the module for the running kernel (DKMS) and `exit 1` before k0s unless `nvidia-smi` lists the GPU; bake kernel and driver as a pair in node images (phase 4) |
 | `nvidia-smi` said "No devices were found" right after `modprobe nvidia` | The device nodes weren't there yet | Retry for a few seconds before deciding |
+| `nvidia-smi` worked, but every CUDA program failed with `initialization error`, in containers and on the node itself | NVIDIA's open kernel module, recommended for Turing and newer, doesn't run CUDA on this GeForce Turing card in a Cloud Hypervisor guest. The proprietary module of the same release does, with GSP firmware on or off. Every earlier check had stopped at `nvidia-smi` | Use the proprietary module (`nvidia-dkms-580-server`); the exit check runs real CUDA (vectorAdd), not `nvidia-smi` |
 
 ## Kubernetes and GitOps
 

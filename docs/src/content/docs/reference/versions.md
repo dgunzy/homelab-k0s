@@ -16,7 +16,7 @@ exception is Flux, which follows its latest 2.x release.
 | kubectl | v1.37.2 | `bootstrap/host/prepare-host.sh` |
 | Tailscale | 1.104.7 | `bootstrap/host/prepare-host.sh` |
 | VM cloud image | Ubuntu 24.04, release 20261017 | `gpu-smoke-vm.sh`, `seed-vm-images.sh`, `mgmt.env` |
-| GPU driver (in GPU node VMs) | NVIDIA R580 `server-open` (LTSB) | `bootstrap/node/prepare-gpu-node.sh` |
+| GPU driver (in GPU node VMs) | NVIDIA R580 `server` (LTSB, proprietary module; the open one fails CUDA in this VM) | `bootstrap/node/prepare-gpu-node.sh` |
 
 ## Management cluster
 

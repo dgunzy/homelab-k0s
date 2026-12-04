@@ -11,10 +11,12 @@ set -euo pipefail
 
 # --- Pins ---------------------------------------------------------------------
 # R580 is NVIDIA's long-term support branch (LTSB). The "-server" packages are
-# Ubuntu's datacenter builds of that branch. "-open" means the open GPU kernel
-# modules, which NVIDIA recommends for Turing (RTX 20xx) and newer.
+# Ubuntu's datacenter builds of that branch. The proprietary kernel module, not
+# the "-open" one NVIDIA recommends for Turing and newer: with the open module
+# this GeForce Turing card, passed through to a Cloud Hypervisor guest, ran
+# nvidia-smi but failed every CUDA context ("initialization error").
 NVIDIA_BRANCH="580"
-NVIDIA_FLAVOR="server-open"
+NVIDIA_FLAVOR="server"
 
 log() { printf '==> %s\n' "$*"; }
 

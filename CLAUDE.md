@@ -160,8 +160,10 @@ notes/            gitignored personal notes: upstream (banlieue) issue drafts, s
 - **Whole-GPU passthrough with VFIO.** All four functions of the 2070 (`10de:1f02`, `10de:10f9`,
   `10de:1ada`, `10de:1adb`; IOMMU group 1, alone with the x16 root port) are bound to `vfio-pci`
   at boot by `prepare-host.sh`. Only `01:00.0` goes to the GPU VM.
-- **No NVIDIA driver on the host.** The driver (R580 LTSB, `server-open`, apt-held) is installed
-  inside the GPU VM by `bootstrap/node/prepare-gpu-node.sh`.
+- **No NVIDIA driver on the host.** The driver (R580 LTSB, `server`, the **proprietary**
+  kernel module, apt-held) is installed inside the GPU VM (pool-gpu.yaml: DKMS for the running
+  kernel; `bootstrap/node/prepare-gpu-node.sh` for hand-built VMs). Not `server-open`: on the
+  2070 in a Cloud Hypervisor guest the open module runs nvidia-smi but fails every CUDA context.
 - VFIO pins all of a GPU VM's RAM: no overcommit, and the VMM needs `LimitMEMLOCK=infinity`
   and access to `/dev/vfio/*`.
 - Verify passthrough with `bootstrap/host/gpu-smoke-vm.sh` (`nvidia-smi` in a throwaway VM)
