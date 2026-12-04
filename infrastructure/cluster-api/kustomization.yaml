@@ -16,3 +16,21 @@ patches:
       - op: add
         path: /metadata/labels/pod-security.kubernetes.io~1enforce
         value: restricted
+  # Leader election that survives a slow API: the management node's API can
+  # stall for several seconds while guests on the same host disk download or
+  # compile, and the default renew deadline (10s) then loses the lease and
+  # restarts the controller (hundreds of times over weeks). One replica runs;
+  # the lease only guards rollouts, so a longer one costs a slower failover.
+  - target:
+      kind: Deployment
+      name: capi-controller-manager
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --leader-elect-lease-duration=60s
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --leader-elect-renew-deadline=40s
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --leader-elect-retry-period=5s

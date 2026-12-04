@@ -18,3 +18,22 @@ patches:
         path: /spec/template/spec/securityContext/seccompProfile
         value:
           type: RuntimeDefault
+  # No leader election. The API can stall for several seconds while guests on
+  # the same host disk download or compile; k0smotron's lease timing is fixed
+  # (10s renew deadline), so it kept losing the lease and restarting (over a
+  # hundred times in three days). With one replica and Recreate, there is
+  # never a second manager for a lease to guard against. The `test` op fails
+  # the build if a re-vendored manifest moves the flag.
+  - target:
+      kind: Deployment
+      namespace: k0smotron
+    patch: |
+      - op: test
+        path: /spec/template/spec/containers/0/args/2
+        value: --leader-elect
+      - op: remove
+        path: /spec/template/spec/containers/0/args/2
+      - op: add
+        path: /spec/strategy
+        value:
+          type: Recreate

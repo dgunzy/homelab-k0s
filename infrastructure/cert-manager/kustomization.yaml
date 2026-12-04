@@ -14,3 +14,21 @@ patches:
         name: cert-manager
         labels:
           pod-security.kubernetes.io/enforce: restricted
+  # Leader election that survives a slow API: the management node's API can
+  # stall for several seconds while guests on the same host disk download or
+  # compile, and the default renew deadline (10s) then loses the lease and
+  # restarts the controller (hundreds of times over weeks). One replica runs;
+  # the lease only guards rollouts, so a longer one costs a slower failover.
+  - target:
+      kind: Deployment
+      name: cert-manager|cert-manager-cainjector
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --leader-election-lease-duration=60s
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --leader-election-renew-deadline=40s
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --leader-election-retry-period=5s

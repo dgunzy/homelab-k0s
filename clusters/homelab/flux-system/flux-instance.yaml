@@ -63,6 +63,22 @@ spec:
           - op: add
             path: /metadata/labels/pod-security.kubernetes.io~1enforce
             value: restricted
+      # Leader election that survives a slow API: the management node's API
+      # can stall for several seconds while guests on the same host disk
+      # download or compile, and the default renew deadline then loses the
+      # lease and restarts the controller.
+      - target:
+          kind: Deployment
+        patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --leader-election-lease-duration=60s
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --leader-election-renew-deadline=40s
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --leader-election-retry-period=5s
       # The distribution's reconciler binding names helm-controller too,
       # whether or not it's installed. It isn't, so that subject is a dormant
       # cluster-admin grant to whoever creates a ServiceAccount by that name.
