@@ -36,10 +36,16 @@ spec:
         - name: gpu0
           deviceClass: gpu
 ---
+# v2: the driver module is built for the running kernel (DKMS), and the
+# bootstrap stops before k0s if the GPU doesn't answer. v1 installed
+# Canonical's prebuilt module with ubuntu-drivers, which follows the newest
+# kernel in the archive (6.8.0-151), not the image's (6.8.0-147): the module
+# never loaded, and the node joined without a GPU anyway, because cloud-init
+# runs the commands below as one script without `set -e`.
 apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
 kind: K0sWorkerConfigTemplate
 metadata:
-  name: ai-01-gpu-v1
+  name: ai-01-gpu-v2
   namespace: banlieue-system
 spec:
   template:
@@ -67,23 +73,23 @@ spec:
           content: |
             blacklist nouveau
             options nouveau modeset=0
-      # Interim until the node image pipeline (roadmap phase 4) bakes the
-      # driver in: the same pins as bootstrap/node/prepare-gpu-node.sh (R580,
-      # server-open, held). No reboot: nouveau may bind the GPU on first boot,
-      # before the blacklist above exists; nothing uses it on a headless VM,
-      # so it is unloaded, and the NVIDIA modules are loaded before k0s
-      # starts. nvidia-smi failing fails the bootstrap, so a node without a
-      # working GPU never joins.
+      # Interim until the node image pipeline (roadmap phase 4) bakes a
+      # kernel and driver in as a pair: R580 server-open, as
+      # bootstrap/node/prepare-gpu-node.sh, but built by DKMS for whatever
+      # kernel the image boots (Ubuntu keeps one driver version in the
+      # archive, and prebuilt modules only for current kernels). No reboot:
+      # nouveau may bind the GPU on first boot, before the blacklist above
+      # exists; nothing uses it on a headless VM, so it is unloaded.
       preK0sCommands:
         - systemctl try-reload-or-restart ssh.service || true
         - modprobe -r nouveau || true
         - DEBIAN_FRONTEND=noninteractive apt-get update
-        - DEBIAN_FRONTEND=noninteractive apt-get install -y ubuntu-drivers-common
-        - ubuntu-drivers install --gpgpu nvidia:580-server-open
-        - DEBIAN_FRONTEND=noninteractive apt-get install -y nvidia-utils-580-server
-        - apt-mark hold nvidia-headless-580-server-open
-        - modprobe nvidia
-        - nvidia-smi
+        - DEBIAN_FRONTEND=noninteractive apt-get install -y linux-headers-$(uname -r) nvidia-dkms-580-server-open nvidia-headless-no-dkms-580-server-open nvidia-utils-580-server
+        - apt-mark hold nvidia-dkms-580-server-open nvidia-headless-no-dkms-580-server-open nvidia-utils-580-server
+        - modprobe nvidia || exit 1
+        # The first call can race the device nodes appearing after modprobe.
+        - for i in 1 2 3 4 5; do nvidia-smi -L | grep -q '^GPU 0' && break; sleep 3; done
+        - nvidia-smi -L | grep -q '^GPU 0' || exit 1
 ---
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: MachineDeployment
@@ -116,7 +122,7 @@ spec:
         configRef:
           apiGroup: bootstrap.cluster.x-k8s.io
           kind: K0sWorkerConfigTemplate
-          name: ai-01-gpu-v1
+          name: ai-01-gpu-v2
       infrastructureRef:
         apiGroup: infrastructure.banlieue.io
         kind: CloudHypervisorMachineTemplate
