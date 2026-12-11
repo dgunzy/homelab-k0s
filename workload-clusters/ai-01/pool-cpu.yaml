@@ -8,10 +8,13 @@
 # Templates are immutable by convention: to roll the pool (new image, size,
 # k0s version), add a template with the next -vN suffix and point the
 # MachineDeployment at it.
+# v2: 4 vCPU / 10 GiB / 60 GiB, two of them, once the host had 48 GB: Agent
+# Substrate's control plane, PostgreSQL and object store, and the gVisor
+# workers its sandboxes run in (each a pod; actors are packed onto them).
 apiVersion: infrastructure.banlieue.io/v1alpha1
 kind: CloudHypervisorMachineTemplate
 metadata:
-  name: ai-01-cpu-v1
+  name: ai-01-cpu-v2
   namespace: banlieue-system
 spec:
   template:
@@ -19,16 +22,16 @@ spec:
       providerRef:
         name: k0s-gpu-01
       cpus:
-        boot: 2
+        boot: 4
       memory:
-        sizeMiB: 3072
+        sizeMiB: 10240
       # Host-level class names (`banlieue host cloud-hypervisor install
       # --storage-class/--network-class`), not the Provider's abstract ones.
       storageClass: default
       bootSource:
         kind: image
         image: ubuntu-24.04-server-cloudimg-amd64-20261017.raw   # seed-vm-images.sh
-      osDiskSizeGiB: 20
+      osDiskSizeGiB: 60
       nics:
         - name: eth0
           networkClass: default     # br-lab
@@ -72,7 +75,7 @@ metadata:
   namespace: banlieue-system
 spec:
   clusterName: ai-01
-  replicas: 1
+  replicas: 2
   # Replace in place: delete, then create. The example host has one VM's worth
   # of spare memory, and the old node holds nothing a gap would hurt.
   rollout:
@@ -100,4 +103,4 @@ spec:
       infrastructureRef:
         apiGroup: infrastructure.banlieue.io
         kind: CloudHypervisorMachineTemplate
-        name: ai-01-cpu-v1
+        name: ai-01-cpu-v2

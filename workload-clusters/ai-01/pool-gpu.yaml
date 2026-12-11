@@ -6,12 +6,13 @@
 # one GPU to two machines. `spec.devices` is immutable: a new template rolls.
 #
 # All of the VM's memory is pinned while it holds the GPU (DMA can target any
-# page), and counted against the host's guests slice: 4.5 GiB here plus the
-# cpu worker's 3 GiB and both VMMs' overhead is 8.5 of k0s-gpu-01's 9 GiB.
+# page), and counted against the host's guests slice. Budget on k0s-gpu-01
+# (34G): this 8 GiB + the cpu pool's 2 x 10 GiB + 512 MiB VMM overhead each =
+# 29.5, the rest headroom. (4.5 GiB until the host had 48 GB.)
 apiVersion: infrastructure.banlieue.io/v1alpha1
 kind: CloudHypervisorMachineTemplate
 metadata:
-  name: ai-01-gpu-v1
+  name: ai-01-gpu-v2
   namespace: banlieue-system
 spec:
   template:
@@ -19,9 +20,9 @@ spec:
       providerRef:
         name: k0s-gpu-01
       cpus:
-        boot: 2
+        boot: 4
       memory:
-        sizeMiB: 4608
+        sizeMiB: 8192
       storageClass: default
       bootSource:
         kind: image
@@ -136,4 +137,4 @@ spec:
       infrastructureRef:
         apiGroup: infrastructure.banlieue.io
         kind: CloudHypervisorMachineTemplate
-        name: ai-01-gpu-v1
+        name: ai-01-gpu-v2
