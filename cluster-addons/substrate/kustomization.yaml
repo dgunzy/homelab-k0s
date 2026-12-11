@@ -52,8 +52,8 @@ patches:
           pod-security.kubernetes.io/audit: restricted
   # What the installer sets on the system bundle when it renders it
   # (cmd/ate-setup renderSystemManifests): the actor JWT issuer, its default
-  # for this namespace. The router's ingress SPIFFE IDs and the agentgateway
-  # patches don't apply (none configured, Envoy dataplane).
+  # for this namespace. The agentgateway
+  # patches don't apply (Envoy dataplane); the router's allowlist is below.
   - target:
       kind: Deployment
       name: ate-idp-server
@@ -61,6 +61,17 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: --issuer=https://idp.ate-system.svc
+  # The router's ingress allowlist: with an empty one its Envoy serves no
+  # listener, so nothing reaches actors. kubectl ate proxy presents this ID
+  # (a pod identity certificate for ate-system's atenet-client, issued
+  # without that ServiceAccount existing). Add callers' SPIFFE IDs here.
+  - target:
+      kind: Deployment
+      name: atenet-router
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/ate-system/sa/atenet-client
   # Who owns the install (the installer sets this flag when it applies the
   # bundle; ate-api-server won't start without one): operator.yaml.
   - target:
