@@ -65,7 +65,7 @@ workload-clusters/<name>/  Cluster API definition of a workload cluster (Cluster
                   Flux Kustomizations that apply cluster-addons/ INTO it via its CAPI kubeconfig
                   Secret, hub and spoke); Flux: clusters/homelab/workload-clusters.yaml
 cluster-addons/   add-ons applied into clusters: baseline (namespace PSA + default-deny; mgmt gets it via
-                  infrastructure/namespaces), gpu-operator, gpu-check (CUDA Job), inference (Ollama on
+                  infrastructure/namespaces), gpu-operator, inference (Ollama on
                   the gpu pool, local PV), inference-model (pinned model: pull, ID check, completion, 100% GPU)
 tools/invariants/ Rust CLI: checks mgmt, every CAPI workload cluster and the host (docs: reference/invariants).
                   Pure checks over kubectl JSON; expected.rs holds decided exceptions with reasons.
@@ -155,7 +155,8 @@ notes/            gitignored personal notes: upstream (banlieue) issue drafts, s
 - k0s runs **inside the VMs**, never on the host.
 - k0s ships its **own containerd**: socket `/run/k0s/containerd.sock`, and it imports drop-in
   config from `/etc/k0s/containerd.d/*.toml`. Tools that assume `/etc/containerd/config.toml`
-  or `/run/containerd/containerd.sock` will silently do the wrong thing.
+  or `/run/containerd/containerd.sock` will silently do the wrong thing. Its containerd is 2.x:
+  drop-ins must be config version 3, or k0s fails its pre-flight at the next start.
 - Data lives under `/var/lib/k0s`. Verify paths against the current k0s docs before relying on them.
 
 ## GPU setup
@@ -171,14 +172,16 @@ notes/            gitignored personal notes: upstream (banlieue) issue drafts, s
   and access to `/dev/vfio/*`.
 - Verify passthrough with `bootstrap/host/gpu-smoke-vm.sh` (`nvidia-smi` in a throwaway VM)
   before building nodes on it.
-- In the GPU VM, GPU Operator runs with `driver.enabled=false` at first. Point its container
-  toolkit at k0s's containerd:
-  - `CONTAINERD_CONFIG=/etc/k0s/containerd.d/nvidia.toml`
-  - `CONTAINERD_SOCKET=/run/k0s/containerd.sock`
-  - `RUNTIME_CLASS=nvidia`, and workloads set `runtimeClassName: nvidia` where needed
+- GPU Operator runs with `driver.enabled=false` and its toolkit in **NRI mode**
+  (`cdi.nriPluginEnabled: true`): GPUs reach containers as CDI devices through containerd's NRI
+  plugin, and the toolkit writes **no containerd config**. No `nvidia` RuntimeClass: a pod asks
+  for `nvidia.com/gpu` and that's all. (Pointing the toolkit at a k0s drop-in wrote a version-2
+  config that broke k0s at the next reboot.)
 - No vGPU, MIG or SR-IOV on this card. Share the GPU inside Kubernetes with GPU Operator
   **time-slicing** (then MPS, DRA).
-- Verify the GPU end to end with a CUDA sample pod requesting `nvidia.com/gpu: 1`.
+- Verify the GPU end to end with real CUDA, not `nvidia-smi`: today the model check
+  (`cluster-addons/inference-model`: completion, 100% on the GPU); a standalone CUDA Job needs
+  time-slicing first (the GPU is exclusive and Ollama holds it).
 
 ## Inference constraints (RTX 2070)
 

@@ -21,7 +21,6 @@ spec:
       labels:
         app.kubernetes.io/name: ollama
     spec:
-      runtimeClassName: nvidia
       nodeSelector:
         homelab/pool: gpu
       tolerations:

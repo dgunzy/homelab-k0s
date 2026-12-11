@@ -7,14 +7,14 @@
 driver:
   enabled: false
 
-# k0s runs its own containerd: point the container toolkit at k0s's socket
-# and at a drop-in k0s imports (/etc/k0s/containerd.d/*.toml), never at
-# /etc/containerd. Workloads opt in with runtimeClassName: nvidia.
-toolkit:
-  env:
-    - name: CONTAINERD_CONFIG
-      value: /etc/k0s/containerd.d/nvidia.toml
-    - name: CONTAINERD_SOCKET
-      value: /run/k0s/containerd.sock
-    - name: RUNTIME_CLASS
-      value: nvidia
+# GPUs reach containers through CDI, injected by the toolkit's NRI plugin
+# (containerd 2.x, k0s's own, has NRI and CDI on): the toolkit writes no
+# containerd config at all. It used to: pointed at a k0s drop-in
+# (/etc/k0s/containerd.d/nvidia.toml), it wrote containerd config version 2,
+# which k0s's containerd 2 only takes live; at the next boot k0s's pre-flight
+# rejected the file, k0s never started, and neither did the toolkit that
+# could have rewritten it. No nvidia RuntimeClass in this mode: a pod asks
+# for nvidia.com/gpu and gets the device.
+cdi:
+  enabled: true
+  nriPluginEnabled: true

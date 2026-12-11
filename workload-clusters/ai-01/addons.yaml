@@ -57,39 +57,15 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: ai-01-gpu-check
-  namespace: banlieue-system
-spec:
-  # CUDA on the gpu pool, end to end (cluster-addons/gpu-check). A Job is
-  # immutable: force recreates it when its spec changes.
-  dependsOn:
-    - name: ai-01-gpu-operator
-  interval: 1h
-  retryInterval: 2m
-  timeout: 15m
-  sourceRef:
-    kind: OCIRepository
-    name: flux-system
-    namespace: flux-system
-  path: ./cluster-addons/gpu-check
-  prune: true
-  wait: true
-  force: true
-  kubeConfig:
-    secretRef:
-      name: ai-01-kubeconfig
-      key: value
----
-apiVersion: kustomize.toolkit.fluxcd.io/v1
-kind: Kustomization
-metadata:
   name: ai-01-inference
   namespace: banlieue-system
 spec:
-  # Ollama on the gpu pool (cluster-addons/inference). After the CUDA check:
-  # it holds the GPU from then on.
+  # Ollama on the gpu pool (cluster-addons/inference), holding the whole GPU.
+  # Its model check (ai-01-inference-model) is the GPU's end-to-end check too:
+  # a CUDA workload, required 100% on the GPU. A separate CUDA Job can't share
+  # the one GPU with it until time-slicing (phase 6).
   dependsOn:
-    - name: ai-01-gpu-check
+    - name: ai-01-gpu-operator
   interval: 1h
   retryInterval: 2m
   # First start pulls the 3.5 GB image.

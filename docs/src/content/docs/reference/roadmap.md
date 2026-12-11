@@ -25,7 +25,8 @@ Each phase ends with a check that proves it works. The next phase doesn't start 
 - Done 2026-12-04: the `gpu` pool. banlieue's VFIO passthrough (ADR-0136, run from its main
   branch until released) gives the RTX 2070 to a Cluster API machine; the driver is built in the
   node by DKMS before k0s joins; the GPU Operator runs the toolkit and device plugin; CUDA's
-  vectorAdd passes as a Flux-applied Job (`cluster-addons/gpu-check`). The node was replaced
+  vectorAdd passed as a Flux-applied Job (since folded into the inference check, which holds the
+  GPU). The node was replaced
   twice that day by template changes, each replacement getting the GPU back and passing.
 - Agent Substrate's API feature gates go on the control plane when Substrate lands (phase 7).
 

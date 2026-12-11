@@ -7396,6 +7396,7 @@ spec:
     enabled: false
   cdi:
     enabled: true
+    nriPluginEnabled: true
   driver:
     enabled: false
     useNvidiaDriverCRD: false
@@ -7491,13 +7492,6 @@ spec:
     image: container-toolkit
     version: "v1.20.1"
     imagePullPolicy: IfNotPresent
-    env: 
-      - name: CONTAINERD_CONFIG
-        value: /etc/k0s/containerd.d/nvidia.toml
-      - name: CONTAINERD_SOCKET
-        value: /run/k0s/containerd.sock
-      - name: RUNTIME_CLASS
-        value: nvidia
     installDir: /usr/local/nvidia
   devicePlugin:
     enabled: true
