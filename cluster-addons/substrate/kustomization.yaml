@@ -24,6 +24,7 @@ resources:
   - vendored/system.yaml
   - vendored/postgres.yaml
   - vendored/egress.yaml
+  - operator.yaml
 patches:
   # Pod Security, chosen with `kubectl label --dry-run=server` on the running
   # install (tools/invariants records the exceptions).
@@ -60,6 +61,15 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/args/-
         value: --issuer=https://idp.ate-system.svc
+  # Who owns the install (the installer sets this flag when it applies the
+  # bundle; ate-api-server won't start without one): operator.yaml.
+  - target:
+      kind: Deployment
+      name: ate-api-server
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --authz-bootstrap-owners=system:serviceaccount:ate-system:homelab-operator
   # The pod certificate controller meets `restricted` but for an unset
   # seccompProfile: set the runtime default (as for k0smotron on mgmt).
   - target:

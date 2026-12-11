@@ -1,0 +1,12 @@
+# The principal that owns this Substrate install: its only bootstrap owner
+# (owner on global:root, whatever the access policies say). Not upstream's
+# default, the shared ate-client ServiceAccount, whose tokens every
+# `kubectl ate` user without --token-file mints. Tokens for this one come
+# from `kubectl create token homelab-operator -n ate-system`, which only
+# cluster admins can do; day-to-day access goes in Substrate access policies.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: homelab-operator
+  namespace: ate-system
+automountServiceAccountToken: false
