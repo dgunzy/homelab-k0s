@@ -70,4 +70,13 @@ create api-server-env-vars           "$ns/configmap/ate-api-server-envvars" "$ns
                                      "$ns/secret/postgres-server-ca"
 create api-authentication-config     "$ns/configmap/ate-api-authentication"
 create api-config                    "$ns/configmap/ate-api-config"
+# The bundled PostgreSQL's roles and grants: the installer creates them by
+# exec'ing psql into postgres-0 after its rollout, and `deploy postgres` is
+# the step that does. It re-applies the same manifest Flux applies (no
+# change), and the setup is idempotent (creates what's missing), so it runs
+# every time.
+log "Waiting for postgres-0 (it needs the certificates created above)"
+k -n "$ns" rollout status statefulset/postgres --timeout=15m
+log "deploy postgres (roles and grants)"
+ate_setup deploy postgres
 log "Done. Flux's ai-01-substrate goes Ready once its pods start: flux get ks -n banlieue-system"

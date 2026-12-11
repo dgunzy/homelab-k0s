@@ -9,6 +9,11 @@ apiVersion: install.ate.dev/v1alpha1
 kind: SubstrateInstall
 namespace: ate-system
 context: homelab-ai-01
+# The Kind profile: what cluster-addons/substrate renders (its kind overlay),
+# and the one that needs no GCP project or transfer service account. The
+# profile's own context and bucket defaults give way to the explicit ones here.
+kindCluster:
+  enabled: true
 images:
   repo: ghcr.io/agent-substrate/substrate
   tag: v1.0.1

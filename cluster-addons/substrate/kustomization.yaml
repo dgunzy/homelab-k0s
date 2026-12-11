@@ -49,6 +49,16 @@ patches:
           pod-security.kubernetes.io/enforce: baseline
           pod-security.kubernetes.io/warn: restricted
           pod-security.kubernetes.io/audit: restricted
+  # The pod certificate controller meets `restricted` but for an unset
+  # seccompProfile: set the runtime default (as for k0smotron on mgmt).
+  - target:
+      kind: Deployment
+      name: podcertificate-controller
+    patch: |
+      - op: add
+        path: /spec/template/spec/securityContext/seccompProfile
+        value:
+          type: RuntimeDefault
   - target:
       kind: Namespace
       name: podcertificate-controller-system
