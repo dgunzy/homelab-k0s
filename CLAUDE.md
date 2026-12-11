@@ -208,8 +208,9 @@ notes/            gitignored personal notes: upstream (banlieue) issue drafts, s
 5. DCGM exporter + Prometheus/Grafana; health and remediation (NVSentinel vs. my own controller
    in Rust or Go), MachineHealthCheck, fault injection
 6. Scheduling: time-slicing vs MPS, Kueue, KAI Scheduler, DRA; Slurm on Kubernetes (Slinky)
-7. Workloads: inference server on GPU pools; Agent Substrate (CNCF, gVisor mode; no KVM in our
-   VMs, no GPUs for actors yet) on CPU pools; agents reach inference through Substrate's egress
+7. Workloads: inference server on GPU pools (**running**: Ollama, qwen3.5:9b); Agent Substrate
+   (CNCF, gVisor mode; no KVM in our VMs, no GPUs for actors yet) on CPU pools (**running** v1.0.1,
+   suspend/resume proven 2026-12-11); agents reach inference through Substrate's egress
    gateway (same cluster, or across clusters)
 8. bindy for lab DNS once there are LoadBalancer Services / Gateway routes to name
 

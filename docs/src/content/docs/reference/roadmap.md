@@ -37,8 +37,10 @@ Each phase ends with a check that proves it works. The next phase doesn't start 
   8 GiB of VRAM with an 8K context) through an OpenAI-compatible API inside ai-01. The model is
   pinned by its manifest digest and checked by a Flux-applied Job: pulled, a completion, and
   loaded 100% on the GPU (Ollama otherwise falls back to the CPU silently).
-- **Sandboxed agents wait for RAM:** Agent Substrate (controllers, gVisor workers, PostgreSQL,
-  object storage) doesn't fit next to the GPU worker in the example host's 16 GB.
+- **Sandboxed agents** (2026-12-11, after the host went to 48 GB): Agent Substrate v1.0.1 on two
+  `cpu` nodes, gVisor workers, PostgreSQL and RustFS in-cluster; an actor's memory survives
+  suspend and resume (0.54 s). Next: an agent calling the model through the egress gateway, with
+  the gateway adding the credential, which is the phase's exit check.
 
 ## Phase 4–6 notes
 

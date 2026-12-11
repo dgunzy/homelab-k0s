@@ -90,8 +90,29 @@ it's split the way the rest of the platform is:
   calls `v1beta1`, so the hosted control plane serves it (`runtime-config`).
 - **Volumes** come from local-path-provisioner: directories on the node's disk, lost with the node.
 
+## Trying it
+
+`cluster-addons/sandboxes` runs an `agents` atespace with two warm gVisor workers, and
+`actor-template.yaml` there is a minimal stateful actor: an HTTP counter held in process memory.
+Its bootstrap owner is the `homelab-operator` ServiceAccount, whose tokens only cluster admins can
+mint:
+
+```sh
+kubectl create token homelab-operator -n ate-system --audience api.ate-system.svc > op.token
+kubectl ate --token-file op.token create atespace agents
+kubectl ate --token-file op.token create actor-template -f cluster-addons/sandboxes/actor-template.yaml
+kubectl ate --token-file op.token create actor counter-1 -a agents --template counter
+kubectl ate --token-file op.token proxy actor counter-1 -a agents 8000:80 &
+curl -X POST localhost:8000/        # count=1, 2, 3 ...
+kubectl ate --token-file op.token suspend actor counter-1 -a agents
+curl -X POST localhost:8000/        # resumes, count=4
+```
+
 ## Status
 
-In progress on the example deployment: two `cpu` nodes (4 vCPU, 10 GiB each) carry Substrate's
-control plane and its gVisor workers; inference runs on the `gpu` pool. See the
+Running on the example deployment (2026-12-11): two `cpu` nodes (4 vCPU, 10 GiB each) carry
+Substrate v1.0.1 and two gVisor workers; inference runs on the `gpu` pool. The counter actor cold
+started in 5.7 s, answered in about 0.2 s, and after `suspend` (worker freed, memory snapshot in
+RustFS) the next request resumed it in 0.54 s with its count and process intact. Next: an agent
+that calls the model through the egress gateway, and the gateway's credential injection. See the
 [roadmap](../../reference/roadmap/).

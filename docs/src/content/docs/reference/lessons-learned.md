@@ -45,6 +45,16 @@ scripts or manifests.
 | Flux would have erased literal `${...}` templates in a manifest | `postBuild` substitution applies to every string | Enable substitution only where a manifest is a clusterctl template |
 | Interactive diagrams vanished on hover | React Flow hides nodes until measured; rebuilding node objects loses the measurements | Build nodes once; highlight with CSS |
 
+## Agent Substrate
+
+| What happened | Why | Fix |
+|---|---|---|
+| Every Substrate pod waited on its volumes ("matched zero ClusterTrustBundles", "credential bundle is not issued yet") | The pod certificate controller, which publishes the trust bundles and signs pod certificates, was rejected by its namespace's Pod Security level: no `seccompProfile` | Patch the runtime default in; the namespace stays `restricted` |
+| `ate-idp-server` exited (`--issuer` required), `ate-api-server` exited (`--authz-bootstrap-owners` must list a principal), and `kubectl ate proxy` got EOF | The installer sets these when it renders the bundle; the manifests alone don't have them, and an empty router allowlist means its Envoy serves no listener | Kustomize patches for the issuer, a dedicated bootstrap owner, and the router allowlist |
+| The installer's `create` steps would rotate every CA on a second run | They regenerate by design ("to redo one on a running cluster") | The bootstrap skips anything that exists |
+| The API rejected a ServiceAccount token | Substrate's JWT provider wants audience `api.ate-system.svc` | `kubectl create token ... --audience api.ate-system.svc` |
+| Replacing the gpu node left Ollama with no model | The model volume is the node's own disk, and the model Job had already completed | A sidecar pulls, checks and loads the pinned model whenever the Ollama pod starts |
+
 ## Installing the host OS
 
 The example host's unattended install had its own set of lessons (an installer without Wi-Fi
