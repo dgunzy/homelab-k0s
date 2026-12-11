@@ -17,20 +17,18 @@ set -euo pipefail
 CERT_MANAGER_VERSION="v1.21.3"
 CAPI_VERSION="v1.14.4"            # Cluster API core, v1beta2 contract
 K0SMOTRON_VERSION="v2.3.1"        # bootstrap + control plane providers, v1beta2 contract
-# banlieue runs a build of its main branch, not a release, until GPU
-# passthrough (ADR-0136, merged as #286) ships in one. A main build publishes
-# its manifests as an artifact of its CI run (kept 90 days) and its image as
-# sha-<short commit>; the commit, the run, the image digest and the artifact
-# checksums are all pinned. Keep in step with prepare-host.sh (host binary)
-# and bootstrap-mgmt.sh. Back to a release: its tag in BANLIEUE_VERSION, the
-# release's checksums below, BANLIEUE_RUN="".
-BANLIEUE_VERSION="main"
-BANLIEUE_COMMIT="28d4bdf633438e8b2bc77e3ed655c7718f36a261"
-BANLIEUE_RUN="47359765445"        # firestoned/banlieue build.yaml, push to main at BANLIEUE_COMMIT
-BANLIEUE_IMAGE_DIGEST="sha256:afc9e21d9d4d55ee6e125779328718fd037b2eca1b25488e7a0b41c8312bc073"      # ghcr.io/firestoned/banlieue:sha-<short>, cosign-signed by that run
-BANLIEUE_COMPONENTS_SHA256="bcef825aad94653d058d18e943edf71904f6d76a5eeb4a81cc80327476a92a80"
-BANLIEUE_CRDS_SHA256="0de9532e4aa13c809fed1b1dfc6244a28ad679c758ae35a961ffd32f135e01e5"
-BANLIEUE_ADMISSION_SHA256="5c05c8c657ef4b75f8eca9ca0c41aa689069c02e0536c92e28c00bacdfc07000"
+# banlieue: a release, checksums from its signed checksums.sha256. Keep in
+# step with prepare-host.sh (host binary) and bootstrap-mgmt.sh. To run a
+# build of its main branch instead (as for GPU passthrough before v0.7.4):
+# BANLIEUE_VERSION=main, the commit, its CI run (manifests artifact, kept 90
+# days), its sha-<short> image digest and the artifact checksums.
+BANLIEUE_VERSION="v0.7.6"
+BANLIEUE_COMMIT=""
+BANLIEUE_RUN=""                   # empty: a release
+BANLIEUE_IMAGE_DIGEST=""          # main builds only; releases pin their image by digest themselves
+BANLIEUE_COMPONENTS_SHA256="ea180897633e29cb4b60d92ac5c1b919ef7472ae03cd87ded455ebe42a6a2929"
+BANLIEUE_CRDS_SHA256="f076acd72a834eaa4e7b2be576d9679c85b38e5db9708f5a9c68c6d3e2c2f7a7"
+BANLIEUE_ADMISSION_SHA256="42c9be828fc24cecae3ba9c7dd569e4e26f50e5a4797554ddc07d7060886a5f0"
 # Workload-cluster add-ons (cluster-addons/), applied into workload clusters.
 GPU_OPERATOR_VERSION="v26.7.2"
 GPU_OPERATOR_CHART_SHA256="a94a88628a90fac1df8d47469baf14dd352126553f30fd1ecd8e182516ae1bf6"

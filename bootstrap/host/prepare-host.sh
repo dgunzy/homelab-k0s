@@ -17,17 +17,15 @@
 set -euo pipefail
 
 # --- Pins (the same on every host) --------------------------------------------
-# A build of banlieue's main branch until GPU passthrough is released (see
-# hack/vendor.sh): the checksums of the CI run's cosign-verified
-# banlieue-linux-amd64.tar.gz and of the binary in it. A CI artifact needs
-# GitHub auth, so hack/banlieue-host-binary.sh fetches and verifies it on a
-# workstation and copies it here; run with BANLIEUE_TARBALL=<that file>.
-# The installed binary is recognised by its checksum, not `--version`: a main
-# build reports the workspace version (0.7.1), the same as the release without
-# VFIO. For a release: BANLIEUE_VERSION=X.Y.Z and its checksums.sha256 line.
-BANLIEUE_VERSION="main-28d4bdf"
-BANLIEUE_SHA256="9e477cb730fa55f803d4f67986fcc2cecd1e2452b9cf090f2651ca1384b9da08"
-BANLIEUE_BINARY_SHA256="0d3db36ff01abc061835a8e3a8dc7ce313f6bd8db5a195ce6745408977838003"
+# banlieue: a release (X.Y.Z), the checksum of its banlieue-linux-amd64.tar.gz
+# from the release's signed checksums.sha256, and of the binary in it. The
+# installed binary is recognised by its checksum, not `--version` (a main
+# build reports the workspace's version, the same as a release). A main
+# build's tarball comes from hack/banlieue-host-binary.sh, run with
+# BANLIEUE_TARBALL=<that file>.
+BANLIEUE_VERSION="0.7.6"
+BANLIEUE_SHA256="de88e4827f067814d435954fe9d71681f400f8ec529bfc5c357a327b4e64e7c5"
+BANLIEUE_BINARY_SHA256="7c79070df7bfcfa9cc2d64750d4190b866ac286bdc714fbff730b2a1beeb887e"
 K0SCTL_VERSION="0.31.3"
 K0SCTL_SHA256="c055473be106deead180594f2610b8cca5fec97e69a710c92c1f26088bbd2255"
 TAILSCALE_VERSION="1.104.7"

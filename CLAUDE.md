@@ -117,11 +117,10 @@ notes/            gitignored personal notes: upstream (banlieue) issue drafts, s
 
 ## Virtualization (banlieue + Cloud Hypervisor)
 
-- banlieue runs a **build of its main branch** (commit 28d4bdf, VFIO passthrough ADR-0136) until a
-  release has it: in-cluster from the CI run's manifests + `sha-<commit>` image by digest
-  (`hack/vendor.sh`), on the host from the run's cosign-verified binary, which only a
-  workstation with GitHub auth can fetch (`hack/banlieue-host-binary.sh`, then
-  `BANLIEUE_TARBALL=... prepare-host.sh`). Back to releases when one ships ADR-0136.
+- banlieue **v0.7.6** (VFIO passthrough, ADR-0136, released in v0.7.4), pinned in three places
+  kept in step: `hack/vendor.sh` (in-cluster), `prepare-host.sh` (host binary, recognised by its
+  checksum), `bootstrap-mgmt.sh` (bootstrap script). Running a main build is still supported
+  (`hack/vendor.sh` comments, `hack/banlieue-host-binary.sh`) when a fix isn't released yet.
 - `prepare-host.sh` runs `banlieue host cloud-hypervisor install`: Cloud Hypervisor VMM (v55) +
   CLOUDHV.fd firmware under `/opt/banlieue`, guest template units, the GPU as host device class
   `gpu`, and the host provider (disabled until it gets a cluster credential).

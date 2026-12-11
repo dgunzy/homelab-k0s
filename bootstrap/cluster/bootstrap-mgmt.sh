@@ -20,9 +20,8 @@ set -euo pipefail
 
 # --- Pins ---------------------------------------------------------------------
 # banlieue's k0s bootstrap script at the build prepare-host.sh installs: a git
-# ref, the release tag (vX.Y.Z) or, while banlieue runs from main (see
-# hack/vendor.sh), that commit.
-BANLIEUE_REF="28d4bdf633438e8b2bc77e3ed655c7718f36a261"
+# ref: the release tag (vX.Y.Z), or a commit when banlieue runs from main.
+BANLIEUE_REF="v0.7.6"
 BANLIEUE_SCRIPT_SHA256="7f16044ba84553f3f4e10681dd96f785a53c65cdd13fdc966a265e9e37245d3a"
 # Flux Operator: deliberately the latest release (test cluster; Flux keeps it
 # current afterwards from the signed distribution artifact).
