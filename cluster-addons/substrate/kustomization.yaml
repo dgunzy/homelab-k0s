@@ -49,6 +49,17 @@ patches:
           pod-security.kubernetes.io/enforce: baseline
           pod-security.kubernetes.io/warn: restricted
           pod-security.kubernetes.io/audit: restricted
+  # What the installer sets on the system bundle when it renders it
+  # (cmd/ate-setup renderSystemManifests): the actor JWT issuer, its default
+  # for this namespace. The router's ingress SPIFFE IDs and the agentgateway
+  # patches don't apply (none configured, Envoy dataplane).
+  - target:
+      kind: Deployment
+      name: ate-idp-server
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --issuer=https://idp.ate-system.svc
   # The pod certificate controller meets `restricted` but for an unset
   # seccompProfile: set the runtime default (as for k0smotron on mgmt).
   - target:
