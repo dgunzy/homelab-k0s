@@ -4,9 +4,10 @@
 # to the CPU, silently and slowly, when a model doesn't fit). Applied with
 # wait: true, so the Flux Kustomization is Ready only once all of that held.
 #
-# To change models: a new MODEL and MODEL_ID (the first 12 hex digits of the
-# sha256 of registry.ollama.ai/v2/library/<name>/manifests/<tag>, which is
-# what `ollama list` prints as ID). Tags on the registry move; the ID doesn't.
+# The pin is cluster-addons/inference/model.yaml, shared with the Ollama
+# pod's model sidecar, which keeps the model present on whatever gpu node
+# Ollama runs; this Job is the end-to-end verdict. Changing the pin doesn't
+# change this Job's spec, so after one: delete the Job and Flux recreates it.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

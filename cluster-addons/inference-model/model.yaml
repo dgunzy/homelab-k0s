@@ -29,12 +29,11 @@ spec:
       containers:
         - name: model
           image: ollama/ollama:0.40.20@sha256:41533952898761147bfd18506b99c9a0481121ac9a2d9c006c9c53a8e9153535
+          envFrom:
+            - configMapRef: {name: ollama-model}   # cluster-addons/inference/model.yaml
           env:
             - {name: OLLAMA_HOST, value: "http://ollama.inference:11434"}
             - {name: HOME, value: /tmp}
-            # Qwen3.5 9B, Q4_K_M with its vision projector: about 6.5 GB.
-            - {name: MODEL, value: "qwen3.5:9b"}
-            - {name: MODEL_ID, value: "56671c2ab938"}
           command: [/bin/sh, -ec]
           args:
             - |

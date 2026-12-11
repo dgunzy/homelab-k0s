@@ -1,0 +1,15 @@
+# The model Ollama serves: one pin, read by the Ollama pod's model sidecar
+# (pulls it on a node that lacks it, e.g. a replaced gpu node) and by the
+# check Job (cluster-addons/inference-model). To change models: a new MODEL
+# and MODEL_ID (the first 12 hex digits of the sha256 of
+# registry.ollama.ai/v2/library/<name>/manifests/<tag>, what `ollama list`
+# prints as ID). Tags on the registry move; the ID doesn't.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ollama-model
+  namespace: inference
+data:
+  # Qwen3.5 9B, Q4_K_M with its vision projector: about 6.5 GB.
+  MODEL: qwen3.5:9b
+  MODEL_ID: 56671c2ab938

@@ -8,4 +8,5 @@ resources:
   - namespace.yaml
   - network-policy.yaml
   - storage.yaml
+  - model.yaml
   - ollama.yaml

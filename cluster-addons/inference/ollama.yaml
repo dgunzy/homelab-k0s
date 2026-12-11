@@ -60,8 +60,8 @@ spec:
               memory: 1Gi
             limits:
               # Weights live in VRAM; RAM is the server, plus file pages while
-              # a model loads (reclaimable). The node has 4.5 GiB in all.
-              memory: 3Gi
+              # a model loads (reclaimable). The node has 8 GiB in all.
+              memory: 4Gi
               nvidia.com/gpu: "1"
           securityContext:
             allowPrivilegeEscalation: false
@@ -70,6 +70,38 @@ spec:
               drop: [ALL]
           volumeMounts:
             - {name: models, mountPath: /var/lib/ollama}
+            - {name: tmp, mountPath: /tmp}
+        # The pinned model on whatever node this pod lands on: the volume is
+        # the node's own disk, so a replaced gpu node starts empty. Once the
+        # server answers: pull (a no-op when present), check the ID against
+        # the pin, load it into VRAM (keep-alive is forever), then idle. A
+        # mismatch exits, and the pod restarts this container until fixed.
+        - name: model
+          image: ollama/ollama:0.40.20@sha256:41533952898761147bfd18506b99c9a0481121ac9a2d9c006c9c53a8e9153535
+          envFrom:
+            - configMapRef: {name: ollama-model}
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: OLLAMA_HOST, value: "http://127.0.0.1:11434"}
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              until ollama list >/dev/null 2>&1; do sleep 2; done
+              ollama pull "$MODEL" >/dev/null
+              id=$(ollama list | awk -v m="$MODEL" '$1 == m {print $2}')
+              [ "$id" = "$MODEL_ID" ] || { echo "$MODEL is $id, pinned $MODEL_ID"; exit 1; }
+              ollama run --think=false "$MODEL" "ok" >/dev/null
+              echo "$MODEL ($id) loaded"; ollama ps
+              exec sleep infinity
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
             - {name: tmp, mountPath: /tmp}
       volumes:
         - name: models
