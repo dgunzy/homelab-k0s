@@ -57,6 +57,11 @@ pub fn below_restricted(role: Role) -> &'static [(&'static str, &'static str, &'
                 "baseline",
                 "Agent Substrate's bundled OpenTelemetry collector and Prometheus (Kind profile)",
             ),
+            (
+                "agents",
+                "privileged",
+                "Agent Substrate's gVisor workers: runsc sets up its sandbox inside the worker pod",
+            ),
         ],
     }
 }

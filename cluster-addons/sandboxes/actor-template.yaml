@@ -1,0 +1,44 @@
+# A minimal stateful actor, to prove the sandbox end to end: an HTTP counter
+# kept in process memory (not on disk). POST increments it. If the count
+# survives `kubectl ate suspend` and a resume on another worker, gVisor's
+# memory checkpoint went to RustFS and came back. Not applied by Flux:
+#
+#   kubectl ate create actortemplate -f cluster-addons/sandboxes/actor-template.yaml
+#   kubectl ate create actor counter-1 -a agents --template counter
+metadata:
+  atespace: agents
+  name: counter
+workerSelector:
+  matchLabels:
+    workload: agents
+containers:
+  - name: counter
+    image: python:3.13-alpine@sha256:b47659d21a60135f52f162f9a9234784dcef99bdbaf6cd57c8486bfd0eddb29d
+    command:
+      - python3
+      - -c
+      - |
+        import http.server, os, time
+        n, born = 0, time.time()
+        class H(http.server.BaseHTTPRequestHandler):
+            def reply(self, body):
+                self.send_response(200); self.end_headers(); self.wfile.write(body.encode())
+            def do_GET(self):
+                self.reply("ok\n" if self.path == "/readyz" else f"count={n}\n")
+            def do_POST(self):
+                global n
+                n += 1
+                self.reply(f"count={n} pid={os.getpid()} up={time.time()-born:.0f}s\n")
+            def log_message(self, *a):
+                pass
+        http.server.ThreadingHTTPServer(("", 80), H).serve_forever()
+    wakeupProbe:
+      httpGet:
+        path: /readyz
+        port: 80
+resources:
+  limits:
+    cpuMillicores: 500
+    memoryBytes: 536870912 # 512Mi
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY

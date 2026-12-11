@@ -1,0 +1,9 @@
+# Where sandboxed agents run: an atespace (a namespace) with a WorkerPool of
+# pre-started gVisor workers on the cpu pool. Actors (agent sessions) are
+# packed onto them, suspended to RustFS when idle, resumed on any worker.
+# ActorTemplates and Actors are Substrate API objects, not Kubernetes ones:
+# created with kubectl ate (actor-template.yaml here, docs: architecture/agents).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - workerpool.yaml
