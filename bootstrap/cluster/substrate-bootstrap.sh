@@ -66,17 +66,25 @@ create actor-id-ca-certs             "$ns/secret/actor-id-ca-certs"
 create egress-mitm-ca-pool           "$ns/secret/egress-mitm-ca-pool"
 create podcertificate-controller-cas "$podcert_ns/secret/service-dns-ca-pool" \
                                      "$podcert_ns/secret/pod-identity-ca-pool" "$podcert_ns/secret/postgres-ca-pool"
-create api-server-env-vars           "$ns/configmap/ate-api-server-envvars" "$ns/secret/ate-api-server-secret-envvars" \
-                                     "$ns/secret/postgres-server-ca"
+create api-server-env-vars           "$ns/configmap/ate-api-server-envvars" "$ns/secret/ate-api-server-secret-envvars"
 create api-authentication-config     "$ns/configmap/ate-api-authentication"
 create api-config                    "$ns/configmap/ate-api-config"
-# The bundled PostgreSQL's roles and grants: the installer creates them by
-# exec'ing psql into postgres-0 after its rollout, and `deploy postgres` is
-# the step that does. It re-applies the same manifest Flux applies (no
-# change), and the setup is idempotent (creates what's missing), so it runs
-# every time.
-log "Waiting for postgres-0 (it needs the certificates created above)"
+# The bundled PostgreSQL's roles and grants. The installer runs its setup
+# script through psql in postgres-0 after the rollout (cmd/ate-setup
+# setupBundledPostgres); `deploy postgres` would too, but under the Kind
+# profile it insists on a local Docker. So the same thing, from the same
+# pinned source: BEGIN; setup.sql; COMMIT; with postgressetup's variables
+# (certificate authentication: no passwords). Idempotent, so it runs every
+# time.
+log "Waiting for postgres-0 (it needs the pod certificates)"
 k -n "$ns" rollout status statefulset/postgres --timeout=15m
-log "deploy postgres (roles and grants)"
-ate_setup deploy postgres
+log "PostgreSQL roles and grants (pkg/postgressetup)"
+{ echo 'BEGIN;'; cat "$src/pkg/postgressetup/setup.sql"; echo; echo 'COMMIT;'; } |
+  k -n "$ns" exec -i postgres-0 -c postgres -- psql --no-psqlrc --set=ON_ERROR_STOP=1 \
+    --username postgres --dbname atepg \
+    --set=substrate_schema=substrate \
+    --set=substrate_owner_role=substrate_owner --set=substrate_owner_user=substrate_owner_user \
+    --set=substrate_owner_password= \
+    --set=substrate_readwrite_role=substrate_readwrite --set=substrate_readwrite_user=substrate_readwrite_user \
+    --set=substrate_readwrite_password= >/dev/null
 log "Done. Flux's ai-01-substrate goes Ready once its pods start: flux get ks -n banlieue-system"
