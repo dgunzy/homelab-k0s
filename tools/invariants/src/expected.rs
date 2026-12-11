@@ -42,6 +42,21 @@ pub fn below_restricted(role: Role) -> &'static [(&'static str, &'static str, &'
                 "privileged",
                 "container toolkit, device plugin and DCGM configure the runtime and the GPU",
             ),
+            (
+                "local-path-storage",
+                "privileged",
+                "the provisioner's helper pods create and delete volume directories on the node (hostPath)",
+            ),
+            (
+                "ate-system",
+                "privileged",
+                "Agent Substrate's atelet runs as root with hostPath mounts and starts gVisor (runsc) workers",
+            ),
+            (
+                "otel-system",
+                "baseline",
+                "Agent Substrate's bundled OpenTelemetry collector and Prometheus (Kind profile)",
+            ),
         ],
     }
 }

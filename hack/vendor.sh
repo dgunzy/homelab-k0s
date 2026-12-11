@@ -32,6 +32,29 @@ BANLIEUE_ADMISSION_SHA256="42c9be828fc24cecae3ba9c7dd569e4e26f50e5a4797554ddc07d
 # Workload-cluster add-ons (cluster-addons/), applied into workload clusters.
 GPU_OPERATOR_VERSION="v26.7.2"
 GPU_OPERATOR_CHART_SHA256="a94a88628a90fac1df8d47469baf14dd352126553f30fd1ecd8e182516ae1bf6"
+# Dynamic volumes on workload clusters' nodes (Rancher local-path): a
+# directory on the node a pod lands on. Its images, by digest, including the
+# helper pod's, which sits in a ConfigMap as text.
+LOCAL_PATH_VERSION="v0.0.38"
+LOCAL_PATH_SHA256="85003e103b1582ec3e745ed89b3f6d9f92b669c8cab5324b9016014200d23fe8"
+LOCAL_PATH_IMAGE="docker.io/rancher/local-path-provisioner:v0.0.38@sha256:fda898fc822433e0e6372c66eca1959c135d666a1677123782b6ce5364a2769c"
+LOCAL_PATH_HELPER_IMAGE="docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec"
+# Agent Substrate: no release manifest, so its kustomize sources are rendered
+# at the release's commit (checked against the tag), the same files its
+# installer applies. The release images by digest (ghcr.io, one per component).
+SUBSTRATE_VERSION="v1.0.1"
+SUBSTRATE_COMMIT="20778a6dbb01f13024642851bb592bf67c9fec05"
+SUBSTRATE_DIGESTS=(
+  "ate-idp-server=sha256:5d9302255998a3f376cbea8d8860488d20b6c030417c0c3ea7fba53a67f2c9f7"
+  "ateapi=sha256:5d9f6da2e1446766a48908764891cc3c66cc6ff657279415c0d3839d5e9476ee"
+  "atecontroller=sha256:b63519a821f4c702a689caf5b1ff549a8d6134ac3da94def30c71f914a70d614"
+  "atelet=sha256:f6707957b470d8a8529e65a4ec3eb1ad5182a607b313b6b1628c7fe6c0e5a9e6"
+  "atenet=sha256:ccfa3265be2f45d5ffa7d86ffbe32fa0976426eb1fe1bb28dffbce451c1ea5d7"
+  "ateworker-gvisor=sha256:fd0c6a46d6c69d485856171e632906e774594bea9d00011a4d7038be3e084a2a"
+  "objectstore-plugin=sha256:311cc9cfb9ee8c344f3ebc3e4d5cafb88468840023b62d1c47c6338ed32b0352"
+  "podcertcontroller=sha256:46aa01a624053c23080da41ea37937afc5b544cecf77088ab2196b4ffb734b4f"
+  "envoy-dataplane=sha256:6f59332e4e45da4b1600cf1f0c2104c595d875b661be86b4b8c5b16603ad8191"
+)
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp="$(mktemp -d)"
@@ -146,5 +169,72 @@ curl -fsSL -o "$tmp/gpu-operator.tgz" \
     --include-crds --no-hooks --kube-version 1.37.2 \
     --values "$root/hack/values/gpu-operator.yaml"; } \
   > "$root/cluster-addons/gpu-operator/gpu-operator.yaml"
+
+local_path_pin_images() {
+  IMG="$LOCAL_PATH_IMAGE" HELPER="$LOCAL_PATH_HELPER_IMAGE" perl -pi -e '
+    s{image: docker\.io/rancher/local-path-provisioner:\S+}{image: $ENV{IMG}};
+    s{image: docker\.io/library/busybox\s*$}{image: $ENV{HELPER}\n}' "$1"
+  ! grep -qE 'image: docker\.io/(library/busybox|rancher/local-path-provisioner:v[0-9.]+)$' "$1" \
+    || { echo "local-path: an image is still unpinned" >&2; exit 1; }
+}
+fetch "https://raw.githubusercontent.com/rancher/local-path-provisioner/$LOCAL_PATH_VERSION/deploy/local-path-storage.yaml" \
+  "$root/cluster-addons/local-path/local-path-storage.yaml" "$LOCAL_PATH_SHA256" local_path_pin_images
+
+# Agent Substrate, in the groups its installer applies them (cmd/ate-setup
+# deploy ate-system): CRDs and the controller's RBAC; the sandbox configs
+# (gVisor, pinned by sha256 upstream); the pod certificate controller; the
+# system bundle (its Kind overlay: the components plus PostgreSQL's peers,
+# RustFS as the S3 store, an OpenTelemetry collector and Prometheus); the
+# bundled PostgreSQL; the egress gateway. Key material and the settings the
+# installer derives from the live cluster are not here: see
+# bootstrap/cluster/substrate-bootstrap.sh.
+substrate_pin_images() {
+  local kv name digest repo="ghcr.io/agent-substrate/substrate"
+  for kv in "${SUBSTRATE_DIGESTS[@]}"; do
+    name="${kv%%=*}"; digest="${kv#*=}"
+    if [[ "$name" == envoy-dataplane ]]; then
+      IMG="$repo/$name:$SUBSTRATE_VERSION@$digest" perl -pi -e 's{\$\{ENVOY_DATAPLANE_IMAGE\}}{$ENV{IMG}}g' "$1"
+    else
+      IMG="$repo/$name:$SUBSTRATE_VERSION@$digest" NAME="$name" \
+        perl -pi -e 's{ko://go\.ate\.dev/substrate/cmd/\Q$ENV{NAME}\E\b}{$ENV{IMG}}g' "$1"
+    fi
+  done
+  ! grep -qE 'ko://|\$\{ENVOY_DATAPLANE_IMAGE\}' "$1" || { echo "substrate: unresolved image in $1" >&2; grep -nE 'ko://|ENVOY_DATAPLANE_IMAGE' "$1" >&2; exit 1; }
+}
+log "cluster-addons/substrate <- Agent Substrate $SUBSTRATE_VERSION"
+git clone -q --depth 1 --branch "$SUBSTRATE_VERSION" https://github.com/agent-substrate/substrate "$tmp/substrate" 2>/dev/null
+[[ "$(git -C "$tmp/substrate" rev-parse HEAD)" == "$SUBSTRATE_COMMIT" ]] \
+  || { echo "substrate $SUBSTRATE_VERSION is not commit $SUBSTRATE_COMMIT" >&2; exit 1; }
+sm="$tmp/substrate/manifests/ate-install"
+sub_out="$root/cluster-addons/substrate/vendored"
+rm -rf "$sub_out"; mkdir -p "$sub_out"
+substrate_file() {   # substrate_file <out name> <source files or kustomize dirs>...
+  local out="$sub_out/$1" src; shift
+  : > "$tmp/sub.yaml"
+  for src in "$@"; do
+    if [[ -d "$sm/$src" ]]; then
+      kubectl kustomize --load-restrictor LoadRestrictionsNone "$sm/$src" >> "$tmp/sub.yaml"
+    else
+      cat "$sm/$src" >> "$tmp/sub.yaml"
+    fi
+    printf '\n---\n' >> "$tmp/sub.yaml"
+  done
+  substrate_pin_images "$tmp/sub.yaml"
+  { printf '# Vendored by hack/vendor.sh. Do not edit; change the pin and re-run.\n'
+    printf '# Source: github.com/agent-substrate/substrate %s (%s): manifests/ate-install/{%s}\n' \
+      "$SUBSTRATE_VERSION" "$SUBSTRATE_COMMIT" "$(IFS=,; echo "$*")"
+    printf '# Images: ko:// references pinned to ghcr.io/agent-substrate/substrate release digests.\n'
+    cat "$tmp/sub.yaml"; } > "$out"
+}
+substrate_file crds.yaml generated/ate.dev_csidriverconfigs.yaml generated/ate.dev_sandboxconfigs.yaml \
+  generated/ate.dev_workerpools.yaml generated/role.yaml
+substrate_file sandboxconfig.yaml sandboxconfig-validation.yaml sandboxconfig-gvisor.yaml
+substrate_file podcert.yaml pod-certificate-controller.yaml
+substrate_file system.yaml kind
+substrate_file postgres.yaml kind/postgres
+substrate_file egress.yaml atenet-egress.yaml
+# Its CRDs aren't in the flux-schema catalog either.
+rm -rf "$root/schemas/ate.dev"
+flux schema extract crd -d "$root/schemas" "$sm"/generated/ate.dev_*.yaml >/dev/null
 
 log "Done. Review with: git diff --stat infrastructure cluster-addons schemas"

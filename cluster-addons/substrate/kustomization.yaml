@@ -1,0 +1,59 @@
+# Agent Substrate (CNCF Sandbox): sandboxed agents as actors that suspend to
+# object storage and resume in under a second on pre-warmed gVisor workers.
+# vendored/ is its v1.0.1 manifests as its installer applies them, images
+# pinned by digest (hack/vendor.sh); the configuration is its Kind profile:
+# a bundled PostgreSQL, RustFS as the S3 snapshot store, the gVisor sandbox
+# class only (microVMs need /dev/kvm in the node: nested virtualization).
+#
+# Not here: the key material (actor identity CA and JWT authority, the pod
+# certificate signers' CAs, the egress MITM CA) and the settings its
+# installer derives from the live cluster (database DSNs, JWT issuer). They
+# are created once by bootstrap/cluster/substrate-bootstrap.sh from the same
+# pinned release, never stored in git. Until then the components crashloop.
+#
+# Known gap: the Kind profile's RustFS uses its development credentials
+# (rustfsadmin), written into the manifests upstream. RustFS is reachable
+# only from ate-system (its NetworkPolicies); move them to a Secret (ESO)
+# before anything here matters.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - vendored/crds.yaml
+  - vendored/sandboxconfig.yaml
+  - vendored/podcert.yaml
+  - vendored/system.yaml
+  - vendored/postgres.yaml
+  - vendored/egress.yaml
+patches:
+  # Pod Security, chosen with `kubectl label --dry-run=server` on the running
+  # install (tools/invariants records the exceptions).
+  - target:
+      kind: Namespace
+      name: ate-system
+    patch: |
+      - op: add
+        path: /metadata/labels
+        value:
+          # atelet (a DaemonSet) runs as root with hostPath mounts, and the
+          # workers it starts run gVisor's runsc.
+          pod-security.kubernetes.io/enforce: privileged
+          pod-security.kubernetes.io/warn: restricted
+          pod-security.kubernetes.io/audit: restricted
+  - target:
+      kind: Namespace
+      name: otel-system
+    patch: |
+      - op: add
+        path: /metadata/labels
+        value:
+          pod-security.kubernetes.io/enforce: baseline
+          pod-security.kubernetes.io/warn: restricted
+          pod-security.kubernetes.io/audit: restricted
+  - target:
+      kind: Namespace
+      name: podcertificate-controller-system
+    patch: |
+      - op: add
+        path: /metadata/labels
+        value:
+          pod-security.kubernetes.io/enforce: restricted

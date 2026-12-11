@@ -1,0 +1,18 @@
+# Agent Substrate's installer settings for ai-01 (its SubstrateInstall
+# document, docs/guides/operator-install.md upstream). Read by
+# substrate-bootstrap.sh, which runs only the installer's `create` steps:
+# Flux applies the manifests (cluster-addons/substrate). The settings match
+# what those manifests are: the Kind profile's bucket and snapshot location
+# (RustFS in ate-system), the bundled PostgreSQL, gVisor only, the release
+# images. No credentials here; the installer derives the database DSNs.
+apiVersion: install.ate.dev/v1alpha1
+kind: SubstrateInstall
+namespace: ate-system
+context: homelab-ai-01
+images:
+  repo: ghcr.io/agent-substrate/substrate
+  tag: v1.0.1
+sandboxClasses: gvisor
+storage:
+  bucketName: ate-snapshots
+  snapshotLocation: gs://ate-snapshots/

@@ -1,0 +1,39 @@
+# Dynamic volumes for workload clusters (Rancher local-path-provisioner,
+# vendored by hack/vendor.sh): a PVC becomes a directory on the node its pod
+# lands on, under /var/lib/local-path. No replication and no move: a volume
+# lives and dies with its node VM, so it suits caches and lab state (Agent
+# Substrate's PostgreSQL and object store here), not data to keep. Replacing
+# a node loses what was on it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - local-path-storage.yaml
+patches:
+  # The default class: what a PVC without storageClassName gets.
+  - target:
+      kind: StorageClass
+      name: local-path
+    patch: |
+      - op: add
+        path: /metadata/annotations
+        value:
+          storageclass.kubernetes.io/is-default-class: "true"
+  # Its helper pods create and remove directories on the node (hostPath).
+  - target:
+      kind: Namespace
+      name: local-path-storage
+    patch: |
+      - op: add
+        path: /metadata/labels
+        value:
+          pod-security.kubernetes.io/enforce: privileged
+          pod-security.kubernetes.io/warn: restricted
+          pod-security.kubernetes.io/audit: restricted
+  - target:
+      kind: ConfigMap
+      name: local-path-config
+    patch: |
+      - op: replace
+        path: /data/config.json
+        value: |-
+          {"nodePathMap": [{"node": "DEFAULT_PATH_FOR_NON_LISTED_NODES", "paths": ["/var/lib/local-path"]}]}
