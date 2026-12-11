@@ -60,3 +60,19 @@ spec:
     requests:
       cpu: 100m
       memory: 384Mi
+  # Agent Substrate's pod certificate controller and atecontroller call
+  # certificates.k8s.io/v1beta1 (ClusterTrustBundle, PodCertificateRequest).
+  # Kubernetes 1.37 serves those as v1, GA, and still has the v1beta1
+  # storage, but serves it only when asked. No feature gates: GA features
+  # are on. The network is what k0smotron defaulted at creation, stated so
+  # this object can never be read as a different one.
+  k0sConfig:
+    apiVersion: k0s.k0sproject.io/v1beta1
+    kind: ClusterConfig
+    spec:
+      network:
+        podCIDR: 10.244.0.0/16
+        serviceCIDR: 10.96.0.0/12
+      api:
+        extraArgs:
+          runtime-config: certificates.k8s.io/v1beta1=true

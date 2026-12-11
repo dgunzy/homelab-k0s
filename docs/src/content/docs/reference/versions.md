@@ -46,6 +46,9 @@ auth, through a workstation.
 | NVIDIA GPU Operator (chart rendered to manifests; driver disabled) | v26.7.2 | `hack/vendor.sh`, values in `hack/values/gpu-operator.yaml` |
 | Ollama (model server, image by digest) | 0.40.20 | `cluster-addons/inference/ollama.yaml` |
 | Model | `qwen3.5:9b` (Q4_K_M, ID `56671c2ab938`) | `cluster-addons/inference-model/model.yaml` |
+| Agent Substrate (manifests rendered from the release commit, images by digest) | v1.0.1 | `hack/vendor.sh` |
+| gVisor (runsc, fetched by Substrate's atelet, sha256-pinned upstream) | release 20261102.0 | `cluster-addons/substrate/vendored/sandboxconfig.yaml` |
+| local-path-provisioner (default StorageClass) | v0.0.38 | `hack/vendor.sh` |
 
 ## Tooling
 

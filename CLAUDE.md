@@ -66,7 +66,9 @@ workload-clusters/<name>/  Cluster API definition of a workload cluster (Cluster
                   Secret, hub and spoke); Flux: clusters/homelab/workload-clusters.yaml
 cluster-addons/   add-ons applied into clusters: baseline (namespace PSA + default-deny; mgmt gets it via
                   infrastructure/namespaces), gpu-operator, inference (Ollama on
-                  the gpu pool, local PV), inference-model (pinned model: pull, ID check, completion, 100% GPU)
+                  the gpu pool, local PV), inference-model (pinned model: pull, ID check, completion, 100% GPU),
+                  local-path (default StorageClass), substrate (Agent Substrate v1.0.1, rendered by
+                  hack/vendor.sh; its keys come from bootstrap/cluster/substrate-bootstrap.sh, never git)
 tools/invariants/ Rust CLI: checks mgmt, every CAPI workload cluster and the host (docs: reference/invariants).
                   Pure checks over kubectl JSON; expected.rs holds decided exceptions with reasons.
                   Approach and parts of the code adapted from Invariant Platform (MIT), credited.

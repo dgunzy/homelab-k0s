@@ -73,6 +73,25 @@ banlieue's `VirtualMachinePool` and `VirtualMachineClaim` give each agent a full
 pool instead. That's stronger isolation at a much higher cost per agent, and a useful
 comparison to run on the same hosts.
 
+## How it's installed
+
+Substrate ships kustomize sources and an installer (`ate-setup`), not a release manifest. Here
+it's split the way the rest of the platform is:
+
+- **Flux applies everything declarative.** `hack/vendor.sh` renders the release's manifests at its
+  commit, in the groups its installer applies them, and pins every image to its release digest
+  (`cluster-addons/substrate/vendored/`). The configuration is its Kind profile: a bundled
+  PostgreSQL, RustFS as the S3 snapshot store, the gVisor sandbox class only.
+- **Key material is made once, in the cluster, never in git.** The actor identity CA and JWT
+  authority, the pod certificate signers' CAs and the egress MITM CA come from the installer's own
+  `create` steps, run from the pinned release by `bootstrap/cluster/substrate-bootstrap.sh`, which
+  skips anything that exists (those steps regenerate). An external secrets store is the next step.
+- **Kubernetes 1.37** has the trust bundle and pod certificate APIs as GA `v1`; Substrate still
+  calls `v1beta1`, so the hosted control plane serves it (`runtime-config`).
+- **Volumes** come from local-path-provisioner: directories on the node's disk, lost with the node.
+
 ## Status
 
-Planned. See the [roadmap](../../reference/roadmap/).
+In progress on the example deployment: two `cpu` nodes (4 vCPU, 10 GiB each) carry Substrate's
+control plane and its gVisor workers; inference runs on the `gpu` pool. See the
+[roadmap](../../reference/roadmap/).
