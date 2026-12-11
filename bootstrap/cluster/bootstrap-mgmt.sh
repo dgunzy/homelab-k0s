@@ -10,6 +10,7 @@
 #   ./bootstrap/cluster/bootstrap-mgmt.sh heal      # on boot: new provider credential if it expired
 #   ./bootstrap/cluster/bootstrap-mgmt.sh invariants # install the checker + its timer (docs: reference/invariants)
 #   ./bootstrap/cluster/bootstrap-mgmt.sh upgrade   # step a running cluster to K0S_VERSION, one minor at a time
+#   ./bootstrap/cluster/bootstrap-mgmt.sh resize    # VCPUS/MEM_MB from mgmt.env onto the existing node (restarts it)
 #   ./bootstrap/cluster/bootstrap-mgmt.sh status
 #   ./bootstrap/cluster/bootstrap-mgmt.sh destroy   # delete mgmt-01 and its disk (asks first)
 #
@@ -165,6 +166,39 @@ EOF
 # token) with the operator's kubeconfig. Exit 1 means an invariant doesn't
 # hold: a finding for the journal, not a failed unit (SuccessExitStatus), so
 # the checker never reports itself.
+# banlieue's script sizes a node's VM only when it creates it. To resize an
+# existing one, set the unit's --cpus boot= and --memory size= to mgmt.env's
+# VCPUS and MEM_MB (anything after boot=, like nested=, is the script's and
+# kept), and restart the VM only if that changed anything: a clean ACPI
+# shutdown and boot of the management node, so its API is away for a few
+# minutes. Workload clusters keep running; their hosted control planes are
+# pods on it and come back with it.
+step_resize() {
+  local node="$VM_PREFIX-01" unit path current updated
+  unit="k0s-vm-$node.service"; path="/etc/systemd/system/$unit"
+  current="$(sudo cat "$path")"
+  updated="$(sed -E -e "s/^(  --cpus boot=)[0-9]+/\\1$VCPUS/" \
+                    -e "s/^(  --memory size=)[0-9]+M /\\1${MEM_MB}M /" <<<"$current")"
+  grep -q -- "--cpus boot=${VCPUS}[, ]" <<<"$updated" && grep -q -- "--memory size=${MEM_MB}M " <<<"$updated" \
+    || die "$path has no --cpus/--memory lines in the form banlieue's script writes; not touching it"
+  if [[ "$updated" == "$current" ]]; then
+    log "$node already has $VCPUS vCPU, ${MEM_MB}MB"
+    return
+  fi
+  log "$node -> $VCPUS vCPU, ${MEM_MB}MB: restarting it (its API is away for a few minutes)"
+  printf '%s\n' "$updated" | sudo tee "$path" >/dev/null
+  sudo systemctl daemon-reload
+  sudo systemctl restart "$unit"
+  log "Waiting for the API"
+  local i
+  for i in $(seq 120); do
+    kubectl get --raw /readyz >/dev/null 2>&1 && break
+    sleep 5
+  done
+  kubectl get --raw /readyz >/dev/null 2>&1 || die "API not ready after 10 minutes: journalctl -u $unit"
+  kubectl get nodes
+}
+
 step_invariants() {
   if [[ -z "$INVARIANTS_VERSION" ]]; then
     log "INVARIANTS_VERSION isn't pinned yet: release tools/invariants first (invariants-v* tag)"
@@ -342,10 +376,11 @@ case "${1:-}" in
   provider) step_provider ;;
   all) step_node; step_flux; step_provider ;;
   upgrade) step_upgrade ;;
+  resize) step_resize ;;
   resilience) step_resilience ;;
   heal) step_heal ;;
   invariants) step_invariants ;;
   status) step_status ;;
   destroy) step_destroy ;;
-  *) sed -n '2,17p' "$0"; exit 1 ;;
+  *) sed -n '2,18p' "$0"; exit 1 ;;
 esac
